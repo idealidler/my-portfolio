@@ -4,6 +4,7 @@ export const aiConfig = {
     maxOutputTokens: 2200,
     reasoningEffort: "medium",
     verbosity: "medium",
+    modelTimeoutMs: 20000,
   },
   jobFit: {
     model: "gpt-5.6-luna",

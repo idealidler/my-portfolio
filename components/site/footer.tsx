@@ -1,10 +1,23 @@
+import Link from "next/link";
+
 export function Footer() {
   return (
-    <footer className="px-4 pb-10 pt-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl rounded-[2rem] border border-slate-200/70 bg-white/70 px-6 py-5 text-sm text-slate-500 backdrop-blur">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p>Akshay Jain © {new Date().getFullYear()}</p>
-          <p>Built with curiosity, clarity, and a bias for getting it done.</p>
+    <footer className="border-t border-border py-8">
+      <div className="flex flex-col gap-4 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+        <p>Akshay Jain &copy; {new Date().getFullYear()}</p>
+        <div className="flex flex-wrap items-center gap-5">
+          <Link href="/" className="hover:text-accent">
+            Home
+          </Link>
+          <Link href="/recruiter-fit" className="hover:text-accent">
+            Recruiter Tool
+          </Link>
+          <Link href="/akshaygpt" className="hover:text-accent">
+            AkshayGPT
+          </Link>
+          <a href="/resume.pdf" className="hover:text-accent">
+            Resume PDF
+          </a>
         </div>
       </div>
     </footer>

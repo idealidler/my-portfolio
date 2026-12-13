@@ -3,160 +3,144 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BriefcaseBusiness, Menu, Sparkles, X } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const homeLinks = [
-  { href: "#experience", label: "Experience" },
-  { href: "#projects", label: "Projects" },
-  { href: "#skills", label: "Skills" },
-  { href: "#contact", label: "Contact" },
-];
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const links =
+
+  const navLinks =
     pathname === "/"
-      ? homeLinks
+      ? [
+          { href: "#experience", label: "Experience" },
+          { href: "#projects", label: "Projects" },
+          { href: "#contact", label: "Contact" },
+        ]
       : [
           { href: "/", label: "Home" },
+          { href: "/#experience", label: "Experience" },
           { href: "/#projects", label: "Projects" },
           { href: "/#contact", label: "Contact" },
         ];
 
-  function isActiveLink(href: string) {
-    if (href === "/recruiter-fit") {
-      return pathname === "/recruiter-fit";
-    }
-
-    if (href === "/akshaygpt") {
-      return pathname === "/akshaygpt";
-    }
-
-    if (href === "/") {
-      return pathname === "/";
-    }
-
-    return false;
-  }
-
   return (
-    <header className="sticky top-0 z-50 px-4 pt-4 sm:px-6 lg:px-8">
-      <div className="surface-strong mx-auto flex max-w-7xl items-center justify-between rounded-full px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-white shadow-card ring-8 ring-white/40">
+    <header className="sticky top-0 z-50 border-b border-border bg-surface">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <Link href="/" className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-semibold text-white">
             AJ
-          </div>
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-base font-semibold leading-tight text-ink">
               Akshay Jain
-            </p>
-            <p className="text-sm text-slate-700">Consultative Data & Analytics Professional</p>
-          </div>
+            </span>
+            <span className="hidden truncate text-xs text-ink-muted sm:block">
+              Analytics Engineer
+            </span>
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-2 lg:flex">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={cn(
-                "rounded-full border border-transparent px-4 py-2 text-sm font-medium transition",
-                isActiveLink(link.href)
-                  ? "bg-white text-slate-950 shadow-card"
-                  : "bg-transparent text-slate-600 hover:border-slate-200/80 hover:bg-white/70 hover:text-slate-950",
-              )}
-            >
-              {link.label}
-            </Link>
-          ))}
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+          {navLinks.map((link) => {
+            const isActive = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+                  isActive
+                    ? "bg-surface-subtle text-accent"
+                    : "text-ink-secondary hover:bg-surface-subtle hover:text-ink",
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2 md:flex">
           <Link
             href="/recruiter-fit"
             className={cn(
-              buttonVariants({ variant: "ghost" }),
-              "rounded-full border border-slate-200 bg-white/75",
-              pathname === "/recruiter-fit" ? "text-slate-950 shadow-card" : "hover:bg-white",
+              "inline-flex min-h-[38px] items-center rounded-md border px-3 text-sm font-medium transition-colors duration-150",
+              pathname === "/recruiter-fit"
+                ? "border-accent bg-accent text-white"
+                : "border-border bg-surface text-ink hover:border-border-strong hover:bg-surface-subtle",
             )}
           >
-            <BriefcaseBusiness className="mr-2 h-4 w-4" />
             Recruiter Tool
-            <span className="ml-2 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-              Popular
-            </span>
           </Link>
           <Link
             href="/akshaygpt"
             className={cn(
-              buttonVariants({ variant: "ghost" }),
-              "rounded-full border border-slate-200 bg-white/75",
-              pathname === "/akshaygpt" ? "border-sky-200 bg-sky-50 text-sky-700 shadow-card" : "hover:bg-white",
+              "inline-flex min-h-[38px] items-center rounded-md border px-3 text-sm font-medium transition-colors duration-150",
+              pathname === "/akshaygpt"
+                ? "border-accent bg-accent text-white"
+                : "border-border bg-surface-subtle text-accent hover:border-accent",
             )}
           >
-            <Sparkles className="mr-2 h-4 w-4" />
             AkshayGPT
-            <span className="ml-2 rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-700">
-              AI
-            </span>
           </Link>
         </div>
 
         <button
           type="button"
           onClick={() => setIsOpen((value) => !value)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/80 text-slate-700 lg:hidden"
-          aria-label="Toggle navigation"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-subtle md:hidden"
+          aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={isOpen}
         >
-          {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {isOpen ? (
+            <X className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Menu className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>Menu</span>
         </button>
       </div>
 
       {isOpen ? (
-        <div className="surface-strong mx-auto mt-3 max-w-7xl rounded-[2rem] px-5 py-5 lg:hidden">
-          <nav className="flex flex-col gap-4">
-            {links.map((link) => (
+        <div className="border-t border-border bg-surface md:hidden">
+          <nav className="mx-auto flex max-w-5xl flex-col gap-1 px-4 py-3" aria-label="Mobile">
+            {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setIsOpen(false)}
-                className={cn(
-                  "rounded-2xl border border-transparent px-4 py-3 text-sm font-medium transition",
-                  isActiveLink(link.href)
-                    ? "bg-white text-slate-950"
-                    : "bg-white/70 text-slate-700 hover:border-slate-200/80 hover:bg-white hover:text-slate-950",
-                )}
+                className="flex min-h-[44px] items-center rounded-md px-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
               >
                 {link.label}
               </Link>
             ))}
-            <Link
-              href="/recruiter-fit"
-              onClick={() => setIsOpen(false)}
-              className={cn(
-                "rounded-2xl px-4 py-3 text-sm font-medium transition",
-                isActiveLink("/recruiter-fit")
-                  ? "border border-sky-100 bg-white text-slate-950"
-                  : "border border-slate-200 bg-white/70 text-slate-700 hover:bg-white hover:text-slate-950",
-              )}
-            >
-              Recruiter Tool
-            </Link>
-            <Link
-              href="/akshaygpt"
-              onClick={() => setIsOpen(false)}
-              className={cn(
-                "rounded-2xl px-4 py-3 text-sm font-medium transition",
-                isActiveLink("/akshaygpt")
-                  ? "border border-sky-100 bg-white text-slate-950"
-                  : "border border-slate-200 bg-white/70 text-slate-700 hover:bg-white hover:text-slate-950",
-              )}
-            >
-              AkshayGPT
-            </Link>
+            <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border pt-3">
+              <Link
+                href="/recruiter-fit"
+                onClick={() => setIsOpen(false)}
+                className={cn(
+                  "flex min-h-[44px] items-center justify-center rounded-md border px-3 text-sm font-medium",
+                  pathname === "/recruiter-fit"
+                    ? "border-accent bg-accent text-white"
+                    : "border-border bg-surface text-ink",
+                )}
+              >
+                Recruiter Tool
+              </Link>
+              <Link
+                href="/akshaygpt"
+                onClick={() => setIsOpen(false)}
+                className={cn(
+                  "flex min-h-[44px] items-center justify-center rounded-md border px-3 text-sm font-medium",
+                  pathname === "/akshaygpt"
+                    ? "border-accent bg-accent text-white"
+                    : "border-border bg-surface-subtle text-accent",
+                )}
+              >
+                AkshayGPT
+              </Link>
+            </div>
           </nav>
         </div>
       ) : null}

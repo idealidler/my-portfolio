@@ -9,8 +9,8 @@ describe("normalizeBotMarkdown", () => {
   });
 
   it("normalizes escaped Markdown and escaped line breaks from model output", () => {
-    expect(normalizeBotMarkdown("\\*\\*Projects\\*\\*\\n- [GitDecode](https://github.com/idealidler/gitdecode-backend)")).toBe(
-      "**Projects**\n- [GitDecode](https://github.com/idealidler/gitdecode-backend)",
+    expect(normalizeBotMarkdown("\\*\\*Projects\\*\\*\\n- [Orders Chatbot](https://github.com/idealidler/orders-chatbot)")).toBe(
+      "**Projects**\n- [Orders Chatbot](https://github.com/idealidler/orders-chatbot)",
     );
   });
 

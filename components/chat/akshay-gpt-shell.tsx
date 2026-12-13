@@ -3,7 +3,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowLeft, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Send, Square, Trash2 } from "lucide-react";
 import { chatPrompts } from "@/data/portfolio";
 import { buttonVariants } from "@/components/ui/button";
 import { readNdjsonStream } from "@/lib/client/ndjson-stream-reader";
@@ -28,7 +28,7 @@ const BotMessageMarkdown = dynamic(
   () =>
     import("@/components/chat/bot-message-markdown").then((module) => module.BotMessageMarkdown),
   {
-    loading: () => <div className="text-sm leading-6 text-slate-500">Formatting response...</div>,
+    loading: () => <div className="text-sm text-ink-muted">Formatting response...</div>,
   },
 );
 
@@ -74,7 +74,7 @@ export function AkshayGptShell() {
     }
   }
 
-  function startReveal(botId: string) {
+  function startReveal(botId: string, onDone?: () => void) {
     stopReveal();
 
     revealIntervalRef.current = window.setInterval(() => {
@@ -82,8 +82,6 @@ export function AkshayGptShell() {
       const revealed = revealedContentRef.current;
 
       if (revealed.length < target.length) {
-        // Reveal one word at a time for a ChatGPT-like typing feel; speed up if a large
-        // chunk arrived at once so the animation never lags far behind the real stream.
         const remaining = target.slice(revealed.length);
         const nextSpaceIndex = remaining.search(/\s/);
         const wordChunkLength = nextSpaceIndex === -1 ? remaining.length : nextSpaceIndex + 1;
@@ -99,6 +97,7 @@ export function AkshayGptShell() {
 
       if (revealedContentRef.current.length >= revealTargetRef.current.length && streamDoneRef.current) {
         stopReveal();
+        onDone?.();
       }
     }, 35);
   }
@@ -157,6 +156,15 @@ export function AkshayGptShell() {
     setError(null);
     setIsAnswering(true);
 
+    let activeBotId: string | null = null;
+    let handedOffToReveal = false;
+
+    const completeTurn = () => {
+      requestControllerRef.current = null;
+      setIsAnswering(false);
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+    };
+
     try {
       const controller = new AbortController();
       requestControllerRef.current = controller;
@@ -172,8 +180,16 @@ export function AkshayGptShell() {
       });
 
       if (!response.ok) {
-        const payload = await response.json();
-        throw new Error(payload.error || "The chat request failed.");
+        let errorMessage = "The chat request failed.";
+        try {
+          const payload = (await response.json()) as { error?: string };
+          if (payload.error) {
+            errorMessage = payload.error;
+          }
+        } catch {
+          // Keep default error message when error body is not JSON.
+        }
+        throw new Error(errorMessage);
       }
 
       if (!response.body) {
@@ -181,17 +197,21 @@ export function AkshayGptShell() {
       }
 
       const botId = `bot-${Date.now()}`;
+      activeBotId = botId;
       revealTargetRef.current = "";
       revealedContentRef.current = "";
       streamDoneRef.current = false;
 
       setMessages((prev) => [...prev, { id: botId, role: "bot", content: "" }]);
-      startReveal(botId);
+      startReveal(botId, completeTurn);
 
-      await readNdjsonStream<{ message?: { content?: string } }>({
+      await readNdjsonStream<{ message?: { content?: string }; error?: string }>({
         stream: response.body,
         signal: controller.signal,
         onFrame: (parsed) => {
+          if (parsed.error) {
+            throw new Error(parsed.error);
+          }
           if (parsed.message?.content) {
             revealTargetRef.current += parsed.message.content;
           }
@@ -200,7 +220,7 @@ export function AkshayGptShell() {
 
       streamDoneRef.current = true;
 
-      if (!revealTargetRef.current) {
+      if (!revealTargetRef.current.trim()) {
         stopReveal();
         setMessages((prev) =>
           prev.map((message) =>
@@ -212,28 +232,37 @@ export function AkshayGptShell() {
               : message,
           ),
         );
+        completeTurn();
+      } else if (revealedContentRef.current.length >= revealTargetRef.current.length) {
+        stopReveal();
+        completeTurn();
+      } else {
+        handedOffToReveal = true;
       }
     } catch (chatError) {
       if (chatError instanceof Error && chatError.name === "AbortError") {
+        stopReveal();
+        if (activeBotId) {
+          setMessages((prev) =>
+            prev.filter((message) => message.id !== activeBotId || message.content.trim().length > 0),
+          );
+        }
+        completeTurn();
         return;
       }
 
       stopReveal();
+      if (activeBotId) {
+        setMessages((prev) => prev.filter((message) => message.id !== activeBotId || message.content.trim().length > 0));
+      }
       const message =
         chatError instanceof Error ? chatError.message : "Something went wrong while answering.";
       setError(message);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `bot-error-${Date.now()}`,
-          role: "bot",
-          content: `Sorry, I ran into an issue: ${message}`,
-        },
-      ]);
+      completeTurn();
     } finally {
-      requestControllerRef.current = null;
-      setIsAnswering(false);
-      window.requestAnimationFrame(() => inputRef.current?.focus());
+      if (!handedOffToReveal) {
+        requestControllerRef.current = null;
+      }
     }
   }
 
@@ -249,147 +278,173 @@ export function AkshayGptShell() {
     }
   }
 
+  function stopAnswering() {
+    requestControllerRef.current?.abort();
+    stopReveal();
+    setIsAnswering(false);
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
   function clearConversation() {
     requestControllerRef.current?.abort();
+    stopReveal();
+    setIsAnswering(false);
     setMessages([]);
     setError(null);
     setQuestion("");
     window.requestAnimationFrame(() => inputRef.current?.focus());
   }
 
+  const composerBox = (
+    <div className="rounded-lg border border-border-strong bg-surface p-2.5">
+      <form onSubmit={handleSubmit} className="flex items-end gap-2.5">
+        <textarea
+          ref={inputRef}
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={handleComposerKeyDown}
+          rows={1}
+          maxLength={requestLimits.chat.maxMessageCharacters}
+          placeholder="Ask about Holman, projects, skills, or role fit..."
+          aria-label="Ask AkshayGPT a question"
+          className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-2 py-2 text-sm leading-6 text-ink outline-none placeholder:text-ink-muted"
+          disabled={isAnswering}
+        />
+        {isAnswering ? (
+          <button
+            type="button"
+            onClick={stopAnswering}
+            aria-label="Stop generating"
+            className={cn(buttonVariants({ variant: "secondary", size: "md" }), "shrink-0")}
+          >
+            <Square className="mr-1.5 h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            <span>Stop</span>
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={!question.trim()}
+            aria-label="Send question"
+            className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}
+          >
+            <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <span>Ask</span>
+          </button>
+        )}
+      </form>
+    </div>
+  );
+
   return (
-    <div className="px-4 pb-14 pt-8 sm:px-6 sm:pt-10 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="surface flex min-h-[78vh] flex-col rounded-[2rem] p-4 sm:p-6">
-          <div className="flex items-center justify-between gap-4">
-            <Link href="/" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back home
+    <div className="py-8">
+      <div className="flex min-h-[74vh] flex-col rounded-lg border border-border bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+          <Link href="/" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
+            <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            Back home
+          </Link>
+
+          <nav
+            aria-label="AI tools"
+            className="inline-flex items-center rounded-md border border-border bg-surface-subtle p-0.5 text-xs font-medium"
+          >
+            <Link
+              href="/akshaygpt"
+              aria-current="page"
+              className="rounded px-2.5 py-1.5 bg-surface text-ink shadow-sm"
+            >
+              AkshayGPT
             </Link>
-            <button
-              type="button"
-              onClick={clearConversation}
-              className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+            <Link
+              href="/recruiter-fit"
+              className="rounded px-2.5 py-1.5 text-ink-secondary transition-colors hover:text-ink"
             >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Clear
-            </button>
-          </div>
+              Recruiter Fit
+            </Link>
+          </nav>
 
-          {!hasMessages ? (
-            <div className="flex flex-1 flex-col items-center justify-center px-2 pb-6 pt-8 text-center sm:px-8">
-              <p className="text-sm font-semibold uppercase tracking-[0.24em] text-slate-400">
-                AkshayGPT
-              </p>
-              <h1 className="mt-4 min-h-[3.5rem] text-3xl font-semibold tracking-tight text-slate-950 transition sm:min-h-[4.5rem] sm:text-5xl">
-                {heroPhrases[phraseIndex]}
-              </h1>
-              <div className="mt-8 w-full max-w-3xl">
-                <div className="rounded-[1.75rem] border border-slate-200/80 bg-white/88 p-3 shadow-sm">
-                  <form onSubmit={handleSubmit} className="flex items-end gap-3">
-                    <textarea
-                      ref={inputRef}
-                      value={question}
-                      onChange={(event) => setQuestion(event.target.value)}
-                      onKeyDown={handleComposerKeyDown}
-                      rows={1}
-                      maxLength={requestLimits.chat.maxMessageCharacters}
-                      placeholder="Ask about my work at Holman, projects, strengths, impact..."
-                      className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-sm leading-6 text-slate-900 outline-none placeholder:text-slate-400"
-                      disabled={isAnswering}
-                    />
-                    <button
-                      type="submit"
-                      disabled={isAnswering || !question.trim()}
-                      className={cn(buttonVariants({ variant: "accent", size: "lg" }), "min-w-12 px-4")}
-                    >
-                      <Send className="h-4 w-4" />
-                    </button>
-                  </form>
-                </div>
-
-                <div className="mt-3">
-                  <div className="flex flex-col gap-2">
-                  {chatPrompts.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => void askQuestion(prompt)}
-                      className="rounded-[1rem] border border-slate-200/80 bg-white/82 px-3.5 py-2.5 text-left text-sm font-medium text-slate-600 transition hover:border-sky-200 hover:bg-white hover:text-slate-950"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div
-              ref={listRef}
-              className="mt-6 flex-1 overflow-y-auto rounded-[1.75rem] border border-slate-200/70 bg-white/72 px-4 py-4 sm:px-5"
-            >
-              <div className="space-y-4 pb-2">
-                {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={cn(
-                      "max-w-[92%] rounded-[1.5rem] px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[86%]",
-                      message.role === "user"
-                        ? "ml-auto border border-sky-100 bg-sky-50/90 text-slate-800"
-                        : "border border-slate-200/70 bg-white text-slate-700",
-                    )}
-                  >
-                    {message.role === "bot" ? (
-                      message.content ? (
-                        <BotMessageMarkdown content={message.content} />
-                      ) : isAnswering ? (
-                        "AkshayGPT is thinking..."
-                      ) : (
-                        ""
-                      )
-                    ) : (
-                      message.content
-                    )}
-                  </div>
-                ))}
-
-                {isAnswering && messages[messages.length - 1]?.role !== "bot" ? (
-                  <div className="max-w-[92%] rounded-[1.5rem] border border-slate-200/70 bg-white px-4 py-3 text-sm text-slate-500 sm:max-w-[86%]">
-                    AkshayGPT is thinking...
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          )}
-
-          {hasMessages ? (
-            <div className="mt-6 rounded-[1.75rem] border border-slate-200/80 bg-white/88 p-3 shadow-sm">
-              <form onSubmit={handleSubmit} className="flex items-end gap-3">
-                <textarea
-                  ref={inputRef}
-                  value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
-                  onKeyDown={handleComposerKeyDown}
-                  rows={1}
-                  maxLength={requestLimits.chat.maxMessageCharacters}
-                  placeholder="Ask about my work at Holman, projects, strengths, impact..."
-                  className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 text-sm leading-6 text-slate-900 outline-none placeholder:text-slate-400"
-                  disabled={isAnswering}
-                />
-                <button
-                  type="submit"
-                  disabled={isAnswering || !question.trim()}
-                  className={cn(buttonVariants({ variant: "accent", size: "lg" }), "min-w-12 px-4")}
-                >
-                  <Send className="h-4 w-4" />
-                </button>
-              </form>
-            </div>
-          ) : null}
-
-          {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+          <button
+            type="button"
+            onClick={clearConversation}
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+          >
+            <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            Clear
+          </button>
         </div>
+
+        {!hasMessages ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center sm:px-10">
+            <p className="text-sm font-semibold text-accent">AkshayGPT</p>
+            <h1 className="mt-3 min-h-[3.25rem] max-w-2xl text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+              {heroPhrases[phraseIndex]}
+            </h1>
+            <p className="mt-2 max-w-[54ch] text-sm leading-6 text-ink-secondary">
+              Answers are grounded strictly in Akshay&apos;s experience, projects, and skills data.
+            </p>
+
+            <div className="mt-7 w-full max-w-2xl text-left">
+              {composerBox}
+
+              <div className="mt-4 space-y-2">
+                {chatPrompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void askQuestion(prompt)}
+                    className="flex min-h-[44px] w-full items-center rounded-md border border-border bg-surface-subtle px-4 py-2.5 text-left text-sm font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+            <div className="space-y-4">
+              {messages.map((message) => (
+                <div
+                  key={message.id}
+                  className={cn(
+                    "rounded-lg border p-4",
+                    message.role === "user"
+                      ? "ml-auto max-w-[88%] border-border bg-surface-subtle text-ink sm:max-w-[75%]"
+                      : "max-w-[94%] border-border bg-surface sm:max-w-[85%]",
+                  )}
+                >
+                  {message.role === "bot" ? (
+                    message.content ? (
+                      <BotMessageMarkdown content={message.content} />
+                    ) : isAnswering ? (
+                      <p className="text-sm text-ink-muted">Thinking...</p>
+                    ) : (
+                      ""
+                    )
+                  ) : (
+                    <p className="text-sm leading-6 text-ink">{message.content}</p>
+                  )}
+                </div>
+              ))}
+
+              {isAnswering && messages[messages.length - 1]?.role !== "bot" ? (
+                <div className="max-w-[85%] rounded-lg border border-border bg-surface p-4 text-sm text-ink-muted">
+                  Thinking...
+                </div>
+              ) : null}
+            </div>
+          </div>
+        )}
+
+        {hasMessages ? (
+          <div className="border-t border-border bg-surface-subtle/50 p-4 sm:p-5">{composerBox}</div>
+        ) : null}
+
+        {error ? (
+          <div className="border-t border-status-danger bg-surface-subtle px-4 py-3 text-sm font-medium text-status-danger sm:px-6">
+            {error}
+          </div>
+        ) : null}
       </div>
     </div>
   );

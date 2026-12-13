@@ -13,13 +13,15 @@ export default function Icon() {
       <div
         style={{
           alignItems: "center",
-          background: "linear-gradient(135deg, #0f172a, #6366f1)",
-          color: "white",
+          background: "#0F4C81",
+          borderRadius: 12,
+          color: "#FFFFFF",
           display: "flex",
-          fontSize: 28,
+          fontSize: 26,
           fontWeight: 700,
           height: "100%",
           justifyContent: "center",
+          letterSpacing: "-0.03em",
           width: "100%",
         }}
       >

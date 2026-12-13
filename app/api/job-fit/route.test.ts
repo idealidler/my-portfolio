@@ -94,4 +94,63 @@ describe("POST /api/job-fit", () => {
       `${requestId}:narrative`,
     );
   });
+
+  it("falls back cleanly without duplicate bullets on upstream 503 and does not cache degraded output", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "test-key");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", undefined);
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", undefined);
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "Model temporarily unavailable" } }), { status: 503 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "Model temporarily unavailable" } }), { status: 503 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const uniqueJd = "Analytics Engineer with dbt, Snowflake, and Power BI semantic modeling experience.";
+    const degradedResponse = await POST(
+      new Request("http://localhost/api/job-fit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "198.51.100.40" },
+        body: JSON.stringify({ jobDescription: uniqueJd }),
+      }),
+    );
+
+    expect(degradedResponse.status).toBe(200);
+    const degradedPayload = (await degradedResponse.json()) as {
+      analysisMeta: { mode: string };
+      cacheStatus: string;
+      topMatches: Array<{ text: string }>;
+      topGaps: Array<{ text: string }>;
+    };
+    expect(degradedPayload.analysisMeta.mode).toBe("degraded");
+    expect(degradedPayload.cacheStatus).toBe("miss");
+    expect(new Set(degradedPayload.topMatches.map((m) => m.text)).size).toBe(3);
+    expect(new Set(degradedPayload.topGaps.map((g) => g.text)).size).toBe(3);
+
+    // Repeat request must NOT receive cached degraded response.
+    const secondMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "Still recovering" } }), { status: 503 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "Still recovering" } }), { status: 503 }),
+      );
+    vi.stubGlobal("fetch", secondMock);
+
+    const retryResponse = await POST(
+      new Request("http://localhost/api/job-fit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "198.51.100.40" },
+        body: JSON.stringify({ jobDescription: uniqueJd }),
+      }),
+    );
+
+    expect(retryResponse.status).toBe(200);
+    expect(secondMock).toHaveBeenCalledTimes(2);
+  });
 });

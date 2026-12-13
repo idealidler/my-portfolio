@@ -23,6 +23,7 @@ export type ExperienceItem = {
   role: string;
   period: string;
   summary: string;
+  compactImpact: string[];
   impact: string[];
   tools: string[];
 };
@@ -43,10 +44,12 @@ export type ProjectItem = {
   role: string;
   status: string;
   summary: string;
+  compactSummary: string;
   whyItMatters: string;
   problem: string;
   highlights: string[];
   stack: string[];
+  compactStack: string[];
   github: string;
   demo?: string;
   image?: string;
@@ -81,7 +84,7 @@ export const heroStats: HeroStat[] = [
   },
   {
     label: "Hours saved through automation",
-    value: "200+",
+    value: "250+",
     detail: "Reduced manual reporting at scale by replacing recurring Excel-heavy workflows with automated BI reporting.",
   },
   {
@@ -144,15 +147,20 @@ export const experience: ExperienceItem[] = [
     period: "July 2023 - Present",
     summary:
       "Owns business-facing analytics delivery from problem discovery through rollout, turning ambiguous operational needs into Power BI reporting, SQL/Python logic, dbt and Databricks transformations, and reusable semantic models.",
+    compactImpact: [
+      "Architected a 13-domain Kimball semantic model tuned for DirectQuery, serving 200+ self-service users.",
+      "Engineered 50+ clustered Databricks Gold dbt models, cutting DirectQuery visual load times up to 60%.",
+      "Modeled a fleet benchmarking semantic layer, standardizing 20+ KPIs across peer, industry, and client comparisons.",
+    ],
     impact: [
-      "Architected and delivered Holman's flagship Power BI solution, consolidating fragmented 20+ consulting reports into a unified semantic-model-driven platform now used by 1,000+ employees enterprise-wide — establishing the standard for self-service analytics across the organization.",
-      "Owned and built the gold layer of Holman's medallion architecture, delivering 50+ dbt models with incremental load patterns across 10 business domains, creating the enterprise's authoritative single source of truth for analytics.",
-      "Unified 8 siloed call-center data sources into a single automated reporting model, eliminating manual Excel workflows and saving 200+ hours annually; engineered a PO complexity scoring framework that classified call types by complexity, reducing average speed of answer by 15 seconds and surfacing agent performance patterns for operational coaching.",
-      "Designed a KPI benchmarking platform that normalized 20 performance metrics across clients, enabling peer-group and industry-level comparison views that equipped Account Managers with data-driven narratives to strengthen client relationships and support retention outcomes.",
-      "Engineered advanced DAX measures, calculation groups, and RLS frameworks with deep expertise in filter context, row context, and expanded table behavior; used DAX Studio log timings and Tabular Editor to systematically eliminate bottlenecks and optimize query performance across enterprise datasets.",
-      "Implemented Git-based Power BI deployment workflows using PBIR artifacts, TMDL files, CI/CD pipelines, GitHub Copilot, and Power BI MCP Server to streamline model development, documentation, and enterprise BI deployments.",
-      "Collaborated with Account Managers, Fleet Managers, and IT leaders to translate ambiguous business requirements into production analytics solutions; delivered executive-level analysis on auto-approval rejection patterns and service behavior that gave VP-level stakeholders actionable visibility into workforce training and operational improvement opportunities.",
-      "Represented Holman at IBIS 2024 and led internal knowledge-sharing sessions, consistently communicating complex analytical and design decisions as clear business value narratives to mixed technical and executive audiences.",
+      "Architected an end-to-end Enterprise Semantic Model integrating 13 business domains into a centralized Kimball dimensional architecture, tuned for optimal DirectQuery performance with DAX Studio and Tabular Editor to power self-service analytics for 200+ users.",
+      "Owned the Databricks Gold layer (Medallion architecture), engineering 50+ dbt models with incremental materializations and clustering optimization to accelerate DirectQuery table scans and cut load times of data visuals using the semantic model by up to 60%.",
+      "Designed the analytical data model and semantic layer for a fleet performance benchmarking platform, standardizing 20+ KPIs and their underlying business definitions to ensure consistent peer-group, industry, and client-to-client fleet health comparisons.",
+      "Consolidated 20+ fragmented consulting reports into Holman's flagship Power BI platform used by 1,000+ employees enterprise-wide.",
+      "Unified 8 siloed call-center data sources into an automated reporting model saving 250+ hours annually, and engineered a PO complexity scoring framework that reduced average speed of answer by 15 seconds.",
+      "Implemented Git-based Power BI deployment workflows using PBIR artifacts, TMDL files, CI/CD pipelines, GitHub Copilot, and Power BI MCP Server to streamline model development and deployments.",
+      "Collaborated with Account Managers, Fleet Managers, and IT leaders to deliver executive analysis on auto-approval rejection patterns and service behavior for VP-level workforce visibility.",
+      "Represented Holman at IBIS 2024 and led internal knowledge-sharing sessions, communicating complex analytical decisions as clear business value narratives.",
     ],
     tools: ["Power BI", "SQL", "Python", "dbt", "Azure Databricks", "Git", "CI/CD", "Microsoft Fabric", "DAX", "SAP BusinessObjects"],
   },
@@ -163,6 +171,10 @@ export const experience: ExperienceItem[] = [
     period: "May 2023 - July 2023",
     summary:
       "Improved KPI reporting performance and model structure for business users who needed faster, clearer operational visibility.",
+    compactImpact: [
+      "Optimized SQL queries and Power BI models, cutting report rendering time 30%.",
+      "Built dimensional calendar and DAX KPI dashboards, improving reporting efficiency by 15%.",
+    ],
     impact: [
       "Optimized SQL queries and Power BI models, reducing report rendering time by 30%.",
       "Built a dimensional calendar and DAX-led reporting structure that improved reporting efficiency by 15%.",
@@ -171,12 +183,16 @@ export const experience: ExperienceItem[] = [
     tools: ["Power BI", "DAX", "SQL Server"],
   },
   {
-    company: "LabWare",
+    company: "CompassRed",
     location: "Wilmington, Delaware",
     role: "Data Science Intern",
     period: "June 2022 - September 2022",
     summary:
       "Connected ETL, machine learning, and visualization so non-technical teams could interpret model outputs more easily.",
+    compactImpact: [
+      "Built an ETL pipeline in Python, AWS S3, and Snowflake for crime analytics.",
+      "Trained an 80%-accuracy XGBoost classifier and surfaced predictions in interactive Tableau dashboards.",
+    ],
     impact: [
       "Developed an end-to-end ETL pipeline using Python, AWS S3, and Snowflake for crime data analysis.",
       "Engineered an XGBoost model that predicted crime types with 80% accuracy.",
@@ -203,6 +219,34 @@ export const education: EducationItem[] = [
 
 export const projects: ProjectItem[] = [
   {
+    title: "OrderIQ Chatbot",
+    slug: "orders-chatbot",
+    client: "Independent analytics & AI build",
+    industry: "Conversational BI",
+    year: "2026",
+    role: "Analytics engineer, backend engineer, frontend builder",
+    status: "Live",
+    summary:
+      "Built a Text-to-SQL analytics chatbot that transforms raw e-commerce CSV data into a dbt-tested One-Big-Table (OBT) in DuckDB and answers KPI questions with read-only SQL, tables, and charts.",
+    compactSummary:
+      "Text-to-SQL analytics chatbot querying dbt-modeled DuckDB tables to answer e-commerce KPI questions with charts and tables.",
+    whyItMatters:
+      "Bridges analytics engineering and applied AI by pairing deterministic dbt data modeling and SQL safety guardrails with natural-language business exploration.",
+    problem:
+      "Business stakeholders need quick answers to ad-hoc e-commerce KPI questions without writing SQL, while LLMs need a clean semantic table and read-only validation to query safely.",
+    highlights: [
+      "Built a dbt-duckdb pipeline transforming raw customer, order, and line-item CSVs through tested staging models into a denormalized obt_orders mart.",
+      "Engineered a FastAPI backend with OpenAI natural-language-to-SQL generation, SQL allow-listing via sqlglot, and read-only DuckDB query execution.",
+      "Created a React and TypeScript chat frontend rendering KPI cards, result tables, interactive charts, and built-in Data Schema and Methodology views.",
+    ],
+    stack: ["dbt", "DuckDB", "sqlglot", "Python", "FastAPI", "OpenAI API", "React", "TypeScript", "Tailwind CSS"],
+    compactStack: ["dbt", "DuckDB", "FastAPI", "React"],
+    github: "https://github.com/idealidler/orders-chatbot",
+    demo: "https://orders-chatbot-five.vercel.app",
+    image: "/assets/orders-chatbot.png",
+    featured: true,
+  },
+  {
     title: "H-1B Wage Map",
     slug: "h1b-wage-map",
     client: "Independent product build",
@@ -212,6 +256,8 @@ export const projects: ProjectItem[] = [
     status: "Live",
     summary:
       "Built an interactive geospatial decision tool that helps H-1B applicants compare county-level wage competitiveness under the FY 2027 weighted selection rule.",
+    compactSummary:
+      "Geospatial decision tool comparing county-level H-1B wage competitiveness across 200,000+ filings under FY 2027 rules.",
     whyItMatters:
       "Shows how an ambiguous policy change became a practical tool for high-stakes personal decision-making.",
     problem:
@@ -222,34 +268,10 @@ export const projects: ProjectItem[] = [
       "Added county-level safety visualization, employer filing lookup, and AI-assisted SOC matching to reduce user guesswork.",
     ],
     stack: ["Next.js", "TypeScript", "Tailwind CSS", "Mapbox", "Python", "Pandas"],
+    compactStack: ["Next.js", "TypeScript", "Mapbox", "Python"],
     github: "https://github.com/idealidler/h1b-wage-map",
     demo: "https://h1b-wage-map.vercel.app",
-    image: "/assets/wagemap.jpg",
-    featured: true,
-  },
-  {
-    title: "GitDecode",
-    slug: "gitdecode-backend",
-    client: "Real-world application backend",
-    industry: "Developer intelligence",
-    year: "2026",
-    role: "Backend engineer, data engineer, and AI systems builder",
-    status: "Production support",
-    summary:
-      "Built a FastAPI backend that turns public GitHub activity into structured engineering signals and recruiter-friendly candidate summaries for a Chrome extension workflow.",
-    whyItMatters:
-      "Shows ownership of a messy evaluation problem, from API design and data ingestion to scoring logic and AI-assisted explanation.",
-    problem:
-      "Recruiters and hiring teams need a faster way to turn public GitHub activity into structured engineering signals instead of relying on manual repo scanning.",
-    highlights: [
-      "Converts GitHub GraphQL activity into normalized behavioral features.",
-      "Computes deterministic dimensions such as execution, collaboration, ownership, maintenance, and credibility before generating narrative summaries.",
-      "Supports a real Chrome extension experience with recruiter-facing outputs, evidence grouping, placement guidance, and health-check endpoints.",
-    ],
-    stack: ["Python", "FastAPI", "GitHub GraphQL", "Feature Engineering", "OpenAI", "Data Pipelines"],
-    github: "https://github.com/idealidler/gitdecode-backend",
-    demo: "https://chromewebstore.google.com/detail/afgkahemmcbjadcngdlhngipjphpbnal?utm_source=item-share-cb",
-    image: "/assets/gitdecode.jpg",
+    image: "/assets/wagemap.png",
     featured: true,
   },
   {
@@ -262,6 +284,8 @@ export const projects: ProjectItem[] = [
     status: "Live",
     summary:
       "Built a private financial dashboard for net-worth tracking, historical snapshots, portfolio analysis, and long-term goal monitoring.",
+    compactSummary:
+      "Private ledger dashboard tracking net worth, asset allocation, immutable historical snapshots, and financial goals.",
     whyItMatters:
       "Shows thoughtful data UX beyond traditional reporting, with financial information organized around personal decisions.",
     problem:
@@ -272,9 +296,10 @@ export const projects: ProjectItem[] = [
       "Focused on privacy-first product design with Google OAuth and Firestore-backed persistence.",
     ],
     stack: ["React", "Tailwind CSS", "Firebase", "Firestore", "Framer Motion", "Recharts"],
+    compactStack: ["React", "Tailwind CSS", "Firebase", "Recharts"],
     github: "https://github.com/idealidler/net-worth-tracker",
     demo: "https://networthguide.vercel.app/",
-    image: "/assets/networth.jpg",
+    image: "/assets/networth.png",
     featured: true,
   },
   {
@@ -287,6 +312,8 @@ export const projects: ProjectItem[] = [
     status: "Live on Marketplace",
     summary:
       "Built a local-first VS Code extension that saves reusable AI context inside each workspace so developers can reopen structured prompts without retyping setup.",
+    compactSummary:
+      "Local-first VS Code extension storing structured, shareable AI prompt context in each workspace without retyping.",
     whyItMatters:
       "Shows product-minded engineering across extension UX, local storage design, prompt structure, and real developer workflow integration.",
     problem:
@@ -297,6 +324,7 @@ export const projects: ProjectItem[] = [
       "Includes a status-bar picker, management dashboard, search, clipboard copy, and VS Code chat prefill for fast day-to-day use.",
     ],
     stack: ["TypeScript", "VS Code Extension API", "ESBuild", "Local JSON Storage", "Product UX"],
+    compactStack: ["TypeScript", "VS Code API", "ESBuild", "JSON"],
     github: "https://github.com/idealidler/contextly",
     demo: "https://marketplace.visualstudio.com/items?itemName=idealidler.contextly",
     featured: true,
@@ -311,6 +339,8 @@ export const projects: ProjectItem[] = [
     status: "Archived showcase",
     summary:
       "Analyzed social media data to identify Starbucks brand perception and engagement patterns through topic modeling.",
+    compactSummary:
+      "Topic-modeling analysis of Reddit discussions uncovering Starbucks brand perception and customer engagement trends.",
     whyItMatters:
       "A strong example of turning noisy, unstructured text into usable audience insight.",
     problem:
@@ -321,6 +351,7 @@ export const projects: ProjectItem[] = [
       "Framed the output as business insight rather than notebook-only analysis.",
     ],
     stack: ["Python", "NLP", "Topic Modeling", "REST API", "Data Scraping"],
+    compactStack: ["Python", "NLP", "Topic Modeling", "REST API"],
     github: "https://github.com/idealidler/Studying-Starbucks-through-the-lens-of-social-media",
     image: "/assets/star.jpg",
     featured: false,
@@ -335,6 +366,8 @@ export const projects: ProjectItem[] = [
     status: "Archived showcase",
     summary:
       "Analyzed customer reviews and recommendation behavior to identify what drives product advocacy.",
+    compactSummary:
+      "Customer review segmentation and topic analysis identifying key drivers of retail product recommendations.",
     whyItMatters:
       "Shows customer insight work, topic analysis, and the translation of raw review data into actionable merchandising signals.",
     problem:
@@ -345,6 +378,7 @@ export const projects: ProjectItem[] = [
       "Translated findings into practical merchandising and customer-experience suggestions.",
     ],
     stack: ["Python", "Pandas", "Power BI", "NLTK", "Scikit-learn"],
+    compactStack: ["Python", "Pandas", "Power BI", "Scikit-learn"],
     github: "https://github.com/idealidler/E-Commerce-Customer-Purchase-Analysis",
     image: "/assets/dress.jpg",
     featured: false,
@@ -382,9 +416,9 @@ export const contactLinks = {
 
 export const chatPrompts = [
   "What kind of roles is Akshay best suited for?",
-  "Summarize his impact at Holman.",
-  "How did he reduce manual reporting effort at Holman?",
-  "Which featured project best shows product thinking?",
+  "Summarize his analytics engineering impact at Holman.",
+  "Walk me through his OrderIQ Chatbot project.",
+  "What are his core technical skills and U.S. work authorization?",
   "How does Akshay approach ambiguous problems?",
 ];
 
@@ -393,6 +427,11 @@ export const profileNarratives: Record<string, NarrativeField> = {
     title: "About",
     body:
       "Akshay is a business-facing data professional who turns ambiguous questions into structured analytics, reporting systems, and decision tools. At Holman, he partners closely with stakeholders to clarify the real problem, design practical solutions, and move quickly from messy operational data to reporting that leaders and frontline teams use. He is strongest when the path is not fully defined: he figures things out quickly, helps teammates unblock problems, and often suggests better approaches than the original request.",
+  },
+  workAuthorization: {
+    title: "Work Authorization & Relocation",
+    body:
+      "Akshay is authorized to work in the U.S. on an H-1B visa and is open to relocation across the United States for the right analytics engineering, BI, or data product opportunity.",
   },
   problemSolving: {
     title: "Problem Solving",
@@ -412,6 +451,65 @@ export const profileNarratives: Record<string, NarrativeField> = {
   backendNotes: {
     title: "Backend Notes",
     body:
-      "Akshay has worked with Python since 2019 through personal projects and professional analytics work, including LabWare and Holman use cases involving ETL, scoring logic, and data problem-solving. He is familiar with medallion-style architecture, dbt, and Azure Databricks SQL transformations that move curated data from silver to gold layers for Power BI semantic models. Beyond implementation, he regularly helps stakeholders understand available options, what the data can realistically answer, and how reporting should be shaped so decision-makers can get to the right information quickly.",
+      "Akshay has worked with Python since 2019 through personal projects and professional analytics work, including CompassRed and Holman use cases involving ETL, scoring logic, and data problem-solving. He is familiar with medallion-style architecture, dbt, and Azure Databricks SQL transformations that move curated data from silver to gold layers for Power BI semantic models. Beyond implementation, he regularly helps stakeholders understand available options, what the data can realistically answer, and how reporting should be shaped so decision-makers can get to the right information quickly.",
   },
 };
+
+export type AiKnowledgeSupplement = {
+  id: string;
+  title: string;
+  sourceArea: string;
+  detail: string;
+  capabilities: string[];
+  tools: string[];
+};
+
+export const aiKnowledgeSupplements: AiKnowledgeSupplement[] = [
+  {
+    id: "resume-holman-advanced-analytics-tooling",
+    title: "Holman Advanced Data & BI Tooling",
+    sourceArea: "Analytics Engineer at Holman",
+    detail:
+      "In addition to Databricks Gold dbt models and DirectQuery semantic modeling, Akshay has hands-on resume experience with Row-Level Security (RLS), Power BI Performance Analyzer, SQL Execution Plans, Window Functions, AWS Redshift, and Apache Spark (PySpark).",
+    capabilities: ["performance tuning", "data governance", "row-level security", "distributed analytics"],
+    tools: [
+      "Power BI",
+      "DAX Studio",
+      "Tabular Editor",
+      "Row-Level Security (RLS)",
+      "Performance Analyzer",
+      "SQL Execution Plans",
+      "Window Functions",
+      "AWS Redshift",
+      "Apache Spark",
+      "PySpark",
+    ],
+  },
+  {
+    id: "resume-collabera-churn-and-sources",
+    title: "Collabera Predictive Churn & DAX Calculation Groups",
+    sourceArea: "Data Analyst Intern at Collabera",
+    detail:
+      "At Collabera, Akshay consolidated 8+ data sources via SQL and Power BI, built reusable DAX calculation groups for standardized time-intelligence logic, and developed a predictive customer churn model in Python (Scikit-learn, Pandas) achieving 78% accuracy.",
+    capabilities: ["predictive modeling", "churn prediction", "data consolidation", "time intelligence"],
+    tools: ["Python", "Scikit-learn", "Pandas", "SQL", "Power BI", "DAX", "DAX Calculation Groups"],
+  },
+  {
+    id: "resume-compassred-scale",
+    title: "CompassRed Crime Records Pipeline Scale",
+    sourceArea: "Data Science Intern at CompassRed",
+    detail:
+      "At CompassRed, Akshay's Python (Pandas), AWS S3, and Snowflake ETL pipeline processed 2M+ crime records before feeding an 80% accuracy XGBoost classifier and Tableau hotspot dashboards.",
+    capabilities: ["large-scale ETL", "cloud data warehousing", "predictive modeling"],
+    tools: ["Python", "Pandas", "AWS S3", "Snowflake", "XGBoost", "Tableau"],
+  },
+  {
+    id: "resume-education-gpa-and-wage-domain",
+    title: "Academic Standing & Live Project Domain",
+    sourceArea: "Education & Projects",
+    detail:
+      "Akshay earned his M.S. in Business Analytics at Drexel University with a 3.95/4.00 GPA, and serves H-1B Wage Map live at both https://www.wagelevelh1b.com and https://h1b-wage-map.vercel.app.",
+    capabilities: ["education", "academic excellence", "product engineering"],
+    tools: ["OpenAI API", "RAG", "Mapbox", "Next.js"],
+  },
+];

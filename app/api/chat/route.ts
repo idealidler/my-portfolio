@@ -1,7 +1,7 @@
 import { aiConfig } from "@/lib/server/config/ai-config";
 import { parseAiEnvironment } from "@/lib/server/config/env";
 import { requestLimits } from "@/lib/server/config/limits";
-import { validateLatestUserMessage } from "@/lib/server/chat/abuse-guard";
+import { validateChatMessages } from "@/lib/server/chat/abuse-guard";
 import { buildChatSystemPrompt } from "@/lib/server/chat/prompt";
 import { enforceChatRateLimit } from "@/lib/server/chat/rate-limit";
 import { type ChatMessage, parseChatRequestBody } from "@/lib/server/contracts/chat";
@@ -63,35 +63,49 @@ function createLeadingGroundingLabelStripper() {
   let pendingPrefix = "";
   const labels = ["SUPPORTED", "PARTIAL", "UNSUPPORTED"];
 
-  return (delta: string) => {
-    if (prefixResolved) {
-      return delta;
-    }
+  return {
+    push(delta: string) {
+      if (prefixResolved) {
+        return delta;
+      }
 
-    pendingPrefix += delta;
-    const leadingWhitespace = pendingPrefix.match(/^\s*/)?.[0] ?? "";
-    const candidate = pendingPrefix.slice(leadingWhitespace.length);
-    const labelMatch = candidate.match(/^(SUPPORTED|PARTIAL|UNSUPPORTED)\b\s*[:\-]?\s*/i);
+      pendingPrefix += delta;
+      const leadingWhitespace = pendingPrefix.match(/^\s*/)?.[0] ?? "";
+      const candidate = pendingPrefix.slice(leadingWhitespace.length);
+      const labelMatch = candidate.match(/^(SUPPORTED|PARTIAL|UNSUPPORTED)\b\s*[:\-]?\s*/i);
 
-    if (labelMatch) {
+      if (labelMatch) {
+        prefixResolved = true;
+        pendingPrefix = "";
+        return candidate.slice(labelMatch[0].length);
+      }
+
+      const normalizedCandidate = candidate.toUpperCase();
+      const couldStillBeLabel =
+        candidate.length === 0 ||
+        (candidate.length < 16 && labels.some((label) => label.startsWith(normalizedCandidate)));
+
+      if (couldStillBeLabel) {
+        return "";
+      }
+
       prefixResolved = true;
+      const content = pendingPrefix;
       pendingPrefix = "";
-      return candidate.slice(labelMatch[0].length);
-    }
+      return content;
+    },
+    flush() {
+      if (prefixResolved || !pendingPrefix) {
+        return "";
+      }
 
-    const normalizedCandidate = candidate.toUpperCase();
-    const couldStillBeLabel =
-      candidate.length === 0 ||
-      (candidate.length < 16 && labels.some((label) => label.startsWith(normalizedCandidate)));
-
-    if (couldStillBeLabel) {
-      return "";
-    }
-
-    prefixResolved = true;
-    const content = pendingPrefix;
-    pendingPrefix = "";
-    return content;
+      prefixResolved = true;
+      const candidate = pendingPrefix.trimStart();
+      const labelMatch = candidate.match(/^(SUPPORTED|PARTIAL|UNSUPPORTED)\b\s*[:\-]?\s*/i);
+      const leftover = labelMatch ? candidate.slice(labelMatch[0].length) : pendingPrefix;
+      pendingPrefix = "";
+      return leftover;
+    },
   };
 }
 
@@ -101,13 +115,80 @@ function createJsonLineStream(
 ) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
-  const stripLeadingGroundingLabel = createLeadingGroundingLabelStripper();
+  const labelStripper = createLeadingGroundingLabelStripper();
   let buffer = "";
   let fullContent = "";
+  let closed = false;
+
+  function emitContent(controller: ReadableStreamDefaultController<Uint8Array>, text: string) {
+    if (!text) {
+      return;
+    }
+
+    fullContent += text;
+    controller.enqueue(
+      encoder.encode(`${JSON.stringify({ message: { content: text } })}\n`),
+    );
+  }
 
   function close(controller: ReadableStreamDefaultController<Uint8Array>) {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    emitContent(controller, labelStripper.flush());
     onComplete?.(fullContent);
     controller.close();
+  }
+
+  function processEventBlock(
+    controller: ReadableStreamDefaultController<Uint8Array>,
+    eventBlock: string,
+  ): "continue" | "stop" {
+    const lines = eventBlock.split("\n");
+    const dataLines = lines
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim());
+
+    if (dataLines.length === 0) {
+      return "continue";
+    }
+
+    const payload = dataLines.join("\n");
+    if (payload === "[DONE]") {
+      close(controller);
+      return "stop";
+    }
+
+    try {
+      const parsed = JSON.parse(payload) as
+        | {
+            type?: string;
+            delta?: string;
+            error?: { message?: string };
+            response?: { error?: { message?: string }; status?: string };
+          }
+        | undefined;
+
+      if (parsed?.type === "response.output_text.delta" && parsed.delta) {
+        const contentDelta = labelStripper.push(parsed.delta);
+        emitContent(controller, contentDelta);
+      } else if (parsed?.type === "error" || parsed?.type === "response.failed") {
+        const message =
+          parsed.error?.message ??
+          parsed.response?.error?.message ??
+          "The model returned an unexpected error.";
+        controller.enqueue(encoder.encode(`${JSON.stringify({ error: message })}\n`));
+        closed = true;
+        onComplete?.("");
+        controller.close();
+        return "stop";
+      }
+    } catch {
+      // Ignore incomplete or non-JSON SSE fragments.
+    }
+
+    return "continue";
   }
 
   return new ReadableStream({
@@ -121,58 +202,22 @@ function createJsonLineStream(
             break;
           }
 
-          buffer += decoder.decode(value, { stream: true });
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n?/g, "\n");
           const events = buffer.split("\n\n");
           buffer = events.pop() ?? "";
 
           for (const eventBlock of events) {
-            const lines = eventBlock.split("\n");
-            const dataLines = lines
-              .filter((line) => line.startsWith("data:"))
-              .map((line) => line.slice(5).trim());
-
-            if (dataLines.length === 0) {
-              continue;
-            }
-
-            const payload = dataLines.join("\n");
-            if (payload === "[DONE]") {
-              close(controller);
+            if (processEventBlock(controller, eventBlock) === "stop") {
               return;
             }
+          }
+        }
 
-            try {
-              const parsed = JSON.parse(payload) as
-                | { type?: string; delta?: string; error?: { message?: string } }
-                | undefined;
-
-              if (parsed?.type === "response.output_text.delta" && parsed.delta) {
-                const contentDelta = stripLeadingGroundingLabel(parsed.delta);
-
-                if (!contentDelta) {
-                  continue;
-                }
-
-                fullContent += contentDelta;
-                controller.enqueue(
-                  encoder.encode(
-                    `${JSON.stringify({ message: { content: contentDelta } })}\n`,
-                  ),
-                );
-              }
-
-              if (parsed?.type === "error") {
-                const message = parsed.error?.message ?? "The model returned an unexpected error.";
-                controller.enqueue(
-                  encoder.encode(
-                    `${JSON.stringify({ message: { content: `Sorry, I ran into an issue: ${message}` } })}\n`,
-                  ),
-                );
-                close(controller);
-                return;
-              }
-            } catch {
-              // Ignore incomplete or non-JSON SSE fragments.
+        const remaining = `${buffer}${decoder.decode().replace(/\r\n?/g, "\n")}`.trim();
+        if (remaining) {
+          for (const eventBlock of remaining.split("\n\n")) {
+            if (processEventBlock(controller, eventBlock) === "stop") {
+              return;
             }
           }
         }
@@ -181,12 +226,10 @@ function createJsonLineStream(
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Streaming failed unexpectedly.";
-        controller.enqueue(
-          encoder.encode(
-            `${JSON.stringify({ message: { content: `Sorry, I ran into an issue: ${message}` } })}\n`,
-          ),
-        );
-        close(controller);
+        controller.enqueue(encoder.encode(`${JSON.stringify({ error: message })}\n`));
+        closed = true;
+        onComplete?.("");
+        controller.close();
       }
     },
   });
@@ -220,7 +263,7 @@ export async function POST(request: Request) {
     }
 
     const latestUserMessage = [...messages].reverse().find((message) => message.role === "user");
-    const validationMessage = validateLatestUserMessage(latestUserMessage?.content ?? "");
+    const validationMessage = validateChatMessages(messages);
     if (validationMessage) {
       logger.warn("request.validation_failed", { reason: validationMessage });
       return jsonResponse({ error: validationMessage, requestId }, 400);
@@ -252,23 +295,52 @@ export async function POST(request: Request) {
       return createCachedJsonLineResponse(cachedResponse, requestId);
     }
 
-    const openAiResponse = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "X-Client-Request-Id": requestId,
-      },
-      body: JSON.stringify({
-        model: aiConfig.chat.model,
-        max_output_tokens: aiConfig.chat.maxOutputTokens,
-        reasoning: { effort: aiConfig.chat.reasoningEffort },
-        text: { verbosity: aiConfig.chat.verbosity },
-        stream: true,
-        instructions: buildChatSystemPrompt(),
-        input: toOpenAIInput(trimConversation(messages)),
-      }),
-    });
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, aiConfig.chat.modelTimeoutMs);
+    const abortOnClientDisconnect = () => controller.abort();
+    request.signal?.addEventListener("abort", abortOnClientDisconnect, { once: true });
+
+    let openAiResponse: Response;
+    try {
+      openAiResponse = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "X-Client-Request-Id": requestId,
+        },
+        body: JSON.stringify({
+          model: aiConfig.chat.model,
+          max_output_tokens: aiConfig.chat.maxOutputTokens,
+          reasoning: { effort: aiConfig.chat.reasoningEffort },
+          text: { verbosity: aiConfig.chat.verbosity },
+          stream: true,
+          instructions: buildChatSystemPrompt(),
+          input: toOpenAIInput(trimConversation(messages)),
+        }),
+      });
+    } catch (error) {
+      if (timedOut) {
+        logger.warn("openai.request_timeout", { timeoutMs: aiConfig.chat.modelTimeoutMs });
+        return jsonResponse(
+          { error: "AkshayGPT timed out waiting for a response. Please try again.", requestId },
+          504,
+        );
+      }
+      if (error instanceof Error && error.name === "AbortError") {
+        logger.info("request.client_aborted");
+        return jsonResponse({ error: "Chat request was canceled.", requestId }, 499);
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      request.signal?.removeEventListener("abort", abortOnClientDisconnect);
+    }
 
     if (!openAiResponse.ok || !openAiResponse.body) {
       const errorText = await openAiResponse.text();

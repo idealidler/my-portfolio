@@ -16,13 +16,47 @@ import {
 import { buildPortfolioEvidenceUnits } from "@/lib/portfolio-evidence";
 import { aiConfig } from "@/lib/server/config/ai-config";
 import { parseAiEnvironment } from "@/lib/server/config/env";
+import { requestLimits } from "@/lib/server/config/limits";
+import { enforceRateLimit } from "@/lib/server/chat/rate-limit";
 import { parseJobFitRequestBody } from "@/lib/server/contracts/job-fit";
 import { createLogger, createRequestId } from "@/lib/server/observability/logger";
 
 export const runtime = "edge";
 
 const allPortfolioEvidenceUnits = buildPortfolioEvidenceUnits();
-const responseCache = new Map<string, JobFitResult>();
+const responseCache = new Map<string, { value: JobFitResult; expiresAt: number }>();
+
+function getCachedJobFit(key: string) {
+  const entry = responseCache.get(key);
+  if (!entry) {
+    return null;
+  }
+
+  if (entry.expiresAt <= Date.now()) {
+    responseCache.delete(key);
+    return null;
+  }
+
+  return entry.value;
+}
+
+function setCachedJobFit(key: string, value: JobFitResult) {
+  if (value.analysisMeta?.mode === "degraded") {
+    return;
+  }
+
+  responseCache.set(key, {
+    value,
+    expiresAt: Date.now() + requestLimits.jobFit.cacheTtlMs,
+  });
+
+  if (responseCache.size > requestLimits.jobFit.maxCachedResponses) {
+    const oldestKey = responseCache.keys().next().value as string | undefined;
+    if (oldestKey) {
+      responseCache.delete(oldestKey);
+    }
+  }
+}
 
 const normalizedRequirementSchema = {
   type: "object",
@@ -244,9 +278,9 @@ function includesAny(value: string, terms: string[]) {
 
 function sentenceFragments(value: string) {
   return value
-    .split(/(?<=[.!?])\s+|(?:\s+-\s+)|(?:\s+\*\s+)/)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 24);
+    .split(/\n+|(?<=[.!?])\s+|(?:\s+-\s+)|(?:\s+\*\s+)/)
+    .map((item) => item.replace(/^[-*•]\s*/, "").trim())
+    .filter((item) => item.length > 20);
 }
 
 function inferRequirementCategory(value: string): NormalizedJobRequirement["category"] {
@@ -356,11 +390,27 @@ function extractKnownTools(cleanedJobDescription: string) {
     "SQL",
     "Python",
     "Power BI",
+    "DAX",
     "Tableau",
     "dbt",
     "Azure Databricks",
     "Databricks",
+    "Microsoft Fabric",
     "Snowflake",
+    "AWS Redshift",
+    "PostgreSQL",
+    "DuckDB",
+    "FastAPI",
+    "React",
+    "TypeScript",
+    "Next.js",
+    "Streamlit",
+    "Pandas",
+    "Scikit-learn",
+    "XGBoost",
+    "PySpark",
+    "Git",
+    "CI/CD",
     "Excel",
     "Looker",
     "AWS",
@@ -423,14 +473,14 @@ function collectRetrievedEvidence(
   }
 
   if (matched.length >= minCitableEvidenceCount) {
-    return matched.slice(0, maxRetrievedEvidenceCount);
+    return matched;
   }
 
   const supplemental = retrieveRelevantEvidence(normalizedBrief, allEvidence, maxRetrievedEvidenceCount).filter(
     (evidence) => !seenIds.has(evidence.id),
   );
 
-  return [...matched, ...supplemental].slice(0, maxRetrievedEvidenceCount);
+  return [...matched, ...supplemental].slice(0, Math.max(maxRetrievedEvidenceCount, matched.length));
 }
 
 function buildAnalysisPacket({
@@ -757,12 +807,16 @@ function topRequirementItems(requirementMap: RequirementMapItem[], strength: Req
   return requirementMap.filter((item) => item.evidenceStrength === strength);
 }
 
-function repeatToLength<T>(values: T[], length: number): T[] {
-  if (!values.length) {
-    return [];
+function uniqueRequirementsById(items: RequirementMapItem[]) {
+  const seen = new Set<string>();
+  const uniqueItems: RequirementMapItem[] = [];
+  for (const item of items) {
+    if (!seen.has(item.requirementId)) {
+      seen.add(item.requirementId);
+      uniqueItems.push(item);
+    }
   }
-
-  return Array.from({ length }, (_, index) => values[index % values.length]);
+  return uniqueItems;
 }
 
 function buildFallbackNarrative({
@@ -776,35 +830,85 @@ function buildFallbackNarrative({
   requirementMap: RequirementMapItem[];
   retrievedEvidence: JobFitResult["retrievedEvidence"];
 }): JobFitNarrative {
-  const supportedRequirements = [
+  const supportedRequirements = uniqueRequirementsById([
     ...topRequirementItems(requirementMap, "Direct evidence"),
     ...topRequirementItems(requirementMap, "Adjacent evidence"),
-  ];
-  const riskRequirements = [
+  ]);
+  const riskRequirements = uniqueRequirementsById([
     ...topRequirementItems(requirementMap, "No clear evidence"),
     ...topRequirementItems(requirementMap, "Adjacent evidence"),
     ...requirementMap,
-  ];
+  ]);
   const evidenceById = new Map(retrievedEvidence.map((evidence) => [evidence.id, evidence]));
-  const fallbackEvidenceId = retrievedEvidence[0]?.id ?? "";
-  const topMatches = repeatToLength(supportedRequirements.length ? supportedRequirements : requirementMap, 3).map(
-    (item) => {
-      const evidenceIds = item.matchedEvidenceIds.filter((id) => evidenceById.has(id));
-      const evidence = evidenceIds.map((id) => evidenceById.get(id)?.claim).find(Boolean);
+  const fallbackEvidenceId = retrievedEvidence[0]?.id ?? allPortfolioEvidenceUnits[0]?.id ?? "";
 
-      return {
-        text: `**${item.requirement}:** ${evidence ?? item.recruiterNote}`,
-        evidenceIds: evidenceIds.length ? evidenceIds.slice(0, 3) : fallbackEvidenceId ? [fallbackEvidenceId] : [],
-      };
-    },
-  );
-  const topGaps = repeatToLength(riskRequirements, 3).map((item) => ({
+  const matchCandidates: GroundedMatchItem[] = [];
+  const usedEvidenceInMatches = new Set<string>();
+  for (const item of supportedRequirements) {
+    const evidenceIds = item.matchedEvidenceIds.filter((id) => evidenceById.has(id));
+    const preferredId = evidenceIds.find((id) => !usedEvidenceInMatches.has(id)) ?? evidenceIds[0];
+    const evidence = preferredId ? evidenceById.get(preferredId)?.claim : undefined;
+    if (preferredId) {
+      usedEvidenceInMatches.add(preferredId);
+    }
+    matchCandidates.push({
+      text: `**${item.requirement}:** ${evidence ?? item.recruiterNote}`,
+      evidenceIds: evidenceIds.length ? evidenceIds.slice(0, 3) : fallbackEvidenceId ? [fallbackEvidenceId] : [],
+    });
+    if (matchCandidates.length === 3) {
+      break;
+    }
+  }
+
+  // Pad topMatches with distinct unused retrieved evidence units so bullets never repeat verbatim.
+  for (const unit of retrievedEvidence) {
+    if (matchCandidates.length >= 3) {
+      break;
+    }
+    if (usedEvidenceInMatches.has(unit.id)) {
+      continue;
+    }
+    usedEvidenceInMatches.add(unit.id);
+    matchCandidates.push({
+      text: `**${unit.sourceArea}:** ${unit.claim}`,
+      evidenceIds: [unit.id],
+    });
+  }
+
+  while (matchCandidates.length < 3) {
+    const fallbackUnit = allPortfolioEvidenceUnits[matchCandidates.length] ?? retrievedEvidence[0];
+    matchCandidates.push({
+      text: fallbackUnit
+        ? `**${fallbackUnit.sourceArea}:** ${fallbackUnit.claim}`
+        : `**Portfolio context (${matchCandidates.length + 1}):** Business-facing analytics delivery grounded in production BI and SQL systems.`,
+      evidenceIds: fallbackUnit ? [fallbackUnit.id] : fallbackEvidenceId ? [fallbackEvidenceId] : [],
+    });
+  }
+
+  const gapCandidates: GroundedGapItem[] = riskRequirements.slice(0, 3).map((item) => ({
     text:
       item.evidenceStrength === "No clear evidence"
         ? `**${item.requirement}** has no clear retrieved portfolio evidence and should be validated directly.`
         : `**${item.requirement}** has partial or transferable evidence; *confirm exact depth in screening*.`,
     requirementId: item.requirementId,
   }));
+
+  const supplementaryGapPrompts = [
+    "Validate hands-on **domain context and scale** expectations during the first technical screen.",
+    "Confirm **ownership scope and cross-functional cadence** relative to the team's roadmap.",
+    "Check any implicit **tooling or compliance workflows** not spelled out in the job brief.",
+  ];
+  const primaryReqId = requirementMap[0]?.requirementId ?? "req-1";
+  while (gapCandidates.length < 3) {
+    const promptIndex = gapCandidates.length;
+    gapCandidates.push({
+      text: supplementaryGapPrompts[promptIndex] ?? supplementaryGapPrompts[0],
+      requirementId: requirementMap[promptIndex]?.requirementId ?? primaryReqId,
+    });
+  }
+
+  const topMatches = matchCandidates.slice(0, 3);
+  const topGaps = gapCandidates.slice(0, 3);
   const strongestSupport = supportedRequirements[0]?.requirement ?? "business-facing analytics execution";
   const biggestRisk = riskRequirements[0]?.requirement ?? "exact role-specific depth";
 
@@ -834,6 +938,16 @@ function buildFallbackNarrative({
   };
 }
 
+class StructuredModelHttpError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "StructuredModelHttpError";
+    this.status = status;
+  }
+}
+
 function isAbortLikeError(error: unknown) {
   if (!(error instanceof Error)) {
     return false;
@@ -843,11 +957,18 @@ function isAbortLikeError(error: unknown) {
 }
 
 function isRecoverableModelError(error: unknown) {
+  if (error instanceof StructuredModelHttpError) {
+    return error.status !== 401;
+  }
+
   if (!(error instanceof Error)) {
     return false;
   }
 
-  return isAbortLikeError(error) || /fetch failed|network|econnreset|socket/i.test(error.message);
+  return (
+    isAbortLikeError(error) ||
+    /fetch failed|network|econnreset|socket|unreadable structured output/i.test(error.message)
+  );
 }
 
 function logDegradedAnalysis(
@@ -919,7 +1040,7 @@ async function callStructuredModel<T>({
         }
       }
 
-      throw new Error(message);
+      throw new StructuredModelHttpError(message, openAiResponse.status);
     }
 
     const payload = (await openAiResponse.json()) as unknown;
@@ -969,8 +1090,29 @@ export async function POST(request: Request) {
       );
     }
 
+    const rateLimit = await enforceRateLimit(request, {
+      namespace: "akshaygpt:job-fit",
+      maxRequestsPerMinute: requestLimits.jobFit.maxRequestsPerMinute,
+      maxRequestsPerDay: requestLimits.jobFit.maxRequestsPerDay,
+      minuteReason: "Too many job fit requests. Please try again in a minute.",
+      dayReason: "Daily job fit analysis limit reached. Please try again tomorrow.",
+    });
+    if (!rateLimit.allowed) {
+      logger.warn("request.rate_limited", { backend: rateLimit.backend });
+      return Response.json(
+        { error: rateLimit.reason, requestId },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimit.retryAfterSeconds),
+            "X-Request-Id": requestId,
+          },
+        },
+      );
+    }
+
     const cacheKey = await hashText(cleanedJobDescription.toLowerCase());
-    const cached = responseCache.get(cacheKey);
+    const cached = getCachedJobFit(cacheKey);
     if (cached) {
       logger.info("cache.hit");
       return jsonResponse({ ...cached, cacheStatus: "hit" });
@@ -1085,7 +1227,7 @@ export async function POST(request: Request) {
       return jsonResponse({ error: "The model returned an unexpected fit analysis shape. Please try again.", requestId }, 502);
     }
 
-    responseCache.set(cacheKey, responsePayload);
+    setCachedJobFit(cacheKey, responsePayload);
 
     logger.info("request.completed", { cacheStatus: "miss", mode: responsePayload.analysisMeta.mode });
     return jsonResponse(responsePayload);

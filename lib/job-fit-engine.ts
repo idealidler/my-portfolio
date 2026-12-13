@@ -11,50 +11,141 @@ import type {
 
 const stopWords = new Set([
   "a",
+  "ability",
+  "about",
+  "across",
+  "all",
+  "also",
   "an",
   "and",
+  "any",
   "are",
   "as",
   "at",
   "be",
   "build",
+  "business",
+  "can",
+  "creating",
+  "data",
+  "deliver",
+  "delivery",
+  "demonstrated",
+  "ensure",
+  "experience",
   "for",
   "from",
   "has",
   "have",
   "in",
+  "including",
+  "insights",
   "into",
   "is",
+  "knowledge",
+  "must",
   "of",
   "on",
   "or",
   "our",
+  "preferred",
+  "proven",
+  "related",
+  "required",
+  "role",
+  "skills",
+  "solutions",
+  "strong",
+  "support",
+  "supporting",
+  "systems",
+  "team",
+  "that",
   "the",
+  "their",
+  "this",
   "to",
   "using",
+  "will",
   "with",
+  "work",
+  "working",
+  "years",
+  "you",
+  "your",
 ]);
 
 const skillAliases: Record<string, string[]> = {
-  "business intelligence": ["bi", "dashboard", "dashboards", "reporting", "analytics reporting"],
-  "power bi": ["powerbi", "pbi", "dashboard", "dashboards", "dax"],
-  "semantic modeling": ["semantic model", "semantic models", "star schema", "dimensional modeling"],
-  "data modeling": ["semantic modeling", "star schema", "dimensional modeling", "dbt"],
-  "data transformation": ["etl", "elt", "dbt", "databricks", "pipeline", "pipelines"],
-  "analytics engineering": ["analytics engineer", "analytics engineering", "dbt", "semantic modeling"],
-  "stakeholder communication": ["stakeholder", "stakeholders", "business partner", "executive", "cross-functional"],
-  "python": ["pandas", "scikit-learn", "xgboost", "automation", "etl"],
-  "sql": ["sql server", "databricks sql", "snowflake", "query", "queries"],
-  "dbt": ["models", "macros", "silver", "gold", "transformation"],
-  "azure databricks": ["databricks", "lakehouse", "silver", "gold"],
-  "tableau": ["dashboard", "data visualization"],
+  "business intelligence": ["bi", "power bi", "tableau", "dashboard", "dashboards", "reporting", "kpi"],
+  "power bi": ["powerbi", "pbi", "dax", "dax studio", "tabular editor", "pbir", "tmdl", "rls", "directquery"],
+  "semantic modeling": ["semantic model", "semantic models", "semantic layer", "kimball", "star schema", "dimensional modeling", "dax"],
+  "data modeling": ["semantic modeling", "kimball", "star schema", "dimensional modeling", "dbt", "obt"],
+  "data transformation": ["etl", "elt", "dbt", "databricks", "medallion", "silver", "gold", "pipeline", "pipelines"],
+  "analytics engineering": ["analytics engineer", "analytics engineering", "dbt", "semantic modeling", "medallion", "kimball"],
+  "stakeholder communication": ["stakeholder", "stakeholders", "business partner", "executive", "cross-functional", "consultative"],
+  stakeholder: ["stakeholders", "stakeholder communication", "cross-functional", "executive", "consultative"],
+  stakeholders: ["stakeholder", "stakeholder communication", "cross-functional", "executive", "consultative"],
+  python: ["pandas", "scikit-learn", "xgboost", "pyspark", "fastapi", "automation", "etl"],
+  sql: ["sql server", "databricks sql", "snowflake", "redshift", "postgresql", "duckdb", "window functions", "execution plans"],
+  dbt: ["models", "macros", "incremental", "medallion", "gold layer", "transformation"],
+  "azure databricks": ["databricks", "lakehouse", "medallion", "gold layer", "pyspark", "clustering"],
+  databricks: ["azure databricks", "lakehouse", "medallion", "pyspark"],
+  snowflake: ["aws s3", "data warehouse", "cloud warehouse", "redshift", "databricks"],
+  aws: ["aws s3", "aws redshift", "redshift", "s3"],
+  "aws redshift": ["redshift", "sql", "snowflake", "data warehouse"],
+  "microsoft fabric": ["fabric", "power bi", "directquery", "semantic model"],
+  "ci/cd": ["git", "pbir", "tmdl", "deployment", "pipelines"],
+  git: ["ci/cd", "pbir", "tmdl", "version control"],
+  postgresql: ["postgres", "sql", "duckdb", "relational database"],
+  duckdb: ["sql", "dbt", "analytics database", "postgresql"],
+  fastapi: ["python", "rest api", "backend"],
+  llm: ["openai", "openai api", "ai", "rag", "text-to-sql", "chatbot"],
+  react: ["next.js", "typescript", "tailwind css", "frontend"],
+  typescript: ["next.js", "react", "vs code extension api"],
+  "next.js": ["nextjs", "react", "typescript", "tailwind css"],
+  streamlit: ["python", "dashboard", "data apps"],
+  tableau: ["dashboard", "data visualization", "power bi"],
+  kpi: ["kpis", "kpi design", "benchmarking", "executive reporting", "metrics"],
+  "row-level security": ["rls", "power bi", "governance", "security"],
+  pyspark: ["apache spark", "spark", "databricks", "python"],
 };
 
 const directMatchThreshold = 10;
 const adjacentMatchThreshold = 3;
 
 function normalizeText(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ");
+  return value.toLowerCase().replace(/[^a-z0-9+#./-]+/g, " ");
+}
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function expandAliasesForValues(values: string[]) {
+  const matches: string[] = [];
+
+  for (const value of values) {
+    const normalized = normalizeText(value).trim();
+    if (!normalized) {
+      continue;
+    }
+
+    if (skillAliases[normalized]) {
+      matches.push(...skillAliases[normalized]);
+    }
+
+    for (const [aliasKey, aliasList] of Object.entries(skillAliases)) {
+      if (aliasKey === normalized) {
+        continue;
+      }
+      const pattern = new RegExp(`(?:^|\\s)${escapeRegex(aliasKey)}(?:\\s|$)`);
+      if (pattern.test(normalized)) {
+        matches.push(...aliasList);
+      }
+    }
+  }
+
+  return unique(matches);
 }
 
 function tokenize(value: string) {
@@ -74,16 +165,8 @@ function requirementId(requirement: NormalizedJobRequirement, index: number) {
 }
 
 function requirementTerms(requirement: NormalizedJobRequirement) {
-  const base = [
-    requirement.canonicalLabel,
-    requirement.sourceText,
-    requirement.category,
-    requirement.notes,
-  ];
-  const expanded = base.flatMap((value) => {
-    const key = normalizeText(value).trim();
-    return [value, ...(skillAliases[key] ?? [])];
-  });
+  const base = [requirement.canonicalLabel, requirement.sourceText];
+  const expanded = [...base, ...expandAliasesForValues(base)];
 
   return unique(expanded.flatMap(tokenize));
 }
@@ -162,8 +245,7 @@ function scoreEvidenceForRequirement(
     score += bestFieldWeight;
   }
 
-  const canonical = normalizeText(requirement.canonicalLabel).trim();
-  const aliases = skillAliases[canonical] ?? [];
+  const aliases = expandAliasesForValues([requirement.canonicalLabel, requirement.sourceText]);
   if (phraseMatches(requirement.canonicalLabel, evidenceText)) {
     score += 8;
   }
@@ -174,7 +256,7 @@ function scoreEvidenceForRequirement(
     }
   }
 
-  if (evidence.evidenceStrength === "strong") {
+  if (score > 0 && evidence.evidenceStrength === "strong") {
     score += 1;
   }
 
@@ -337,28 +419,33 @@ function requirementWeight(item: RequirementMapItem) {
   return importanceWeight * categoryWeight[item.category];
 }
 
-function weightedScore(items: RequirementMapItem[], category?: RequirementMapItem["category"]) {
-  const scoped = category ? items.filter((item) => item.category === category) : items;
-  const fallback = scoped.length ? scoped : items;
-  const weightedTotal = fallback.reduce(
+function weightedScore(items: RequirementMapItem[]) {
+  if (!items.length) {
+    return null;
+  }
+
+  const weightedTotal = items.reduce(
     (total, item) => total + classificationValue(item) * requirementWeight(item),
     0,
   );
-  const maxTotal = fallback.reduce((total, item) => total + requirementWeight(item), 0);
+  const maxTotal = items.reduce((total, item) => total + requirementWeight(item), 0);
 
   return maxTotal ? Math.round((weightedTotal / maxTotal) * 100) : 0;
 }
 
 function inferSeniorityRisk(normalizedBrief: NormalizedJobBrief, requirementMap: RequirementMapItem[]) {
+  const seniorityItems = requirementMap.filter((item) => item.category === "Seniority");
   const seniorityText = [
     normalizedBrief.roleSummary,
     ...normalizedBrief.senioritySignals,
-    ...requirementMap.map((item) => item.requirement),
+    ...seniorityItems.map((item) => item.requirement),
   ]
     .join(" ")
     .toLowerCase();
-  const roleLooksSenior = /\b(senior|lead|staff|principal|manager|architect)\b/.test(seniorityText);
-  const seniorityItems = requirementMap.filter((item) => item.category === "Seniority");
+  const roleLooksSenior =
+    /\b(senior|sr\.?|lead|staff|principal|manager|director|head\s+of|(?:data|solutions|enterprise|cloud|analytics)\s+architect)\b(?!\s+(?:stakeholders?|executives?|leaders?|partners?)\b)/.test(
+      seniorityText,
+    );
   const hasDirectSeniorityEvidence = seniorityItems.some(
     (item) => item.evidenceStrength === "Direct evidence",
   );
@@ -370,27 +457,45 @@ export function computeScore(
   normalizedBrief: NormalizedJobBrief,
   requirementMap: RequirementMapItem[],
 ): MatchScoreBreakdown {
-  const skillsMatch = Math.round(
-    weightedScore(requirementMap.filter((item) => item.category === "Tool" || item.category === "Capability")),
+  const allRequirementsScore = weightedScore(requirementMap) ?? 0;
+  const toolCapabilityScore = weightedScore(
+    requirementMap.filter((item) => item.category === "Tool" || item.category === "Capability"),
   );
-  const experienceRelevance = Math.round(
-    weightedScore(
-      requirementMap.filter(
-        (item) =>
-          item.category === "Capability" ||
-          item.category === "Stakeholder" ||
-          item.category === "Seniority",
-      ),
+  const experienceScore = weightedScore(
+    requirementMap.filter(
+      (item) =>
+        item.category === "Capability" ||
+        item.category === "Stakeholder" ||
+        item.category === "Seniority",
     ),
   );
-  const domainAlignment = weightedScore(requirementMap, "Domain");
-  const seniorityFit = weightedScore(requirementMap, "Seniority");
-  const rawOverall = Math.round(
-    skillsMatch * 0.35 +
-      experienceRelevance * 0.3 +
-      domainAlignment * 0.15 +
-      seniorityFit * 0.2,
-  );
+  const domainScore = weightedScore(requirementMap.filter((item) => item.category === "Domain"));
+  const seniorityScore = weightedScore(requirementMap.filter((item) => item.category === "Seniority"));
+
+  const skillsMatch = toolCapabilityScore ?? allRequirementsScore;
+  const experienceRelevance = experienceScore ?? allRequirementsScore;
+  const domainAlignment = domainScore ?? experienceRelevance;
+  const seniorityRisk = inferSeniorityRisk(normalizedBrief, requirementMap);
+  const seniorityFit = seniorityScore ?? (seniorityRisk ? Math.min(experienceRelevance, 55) : experienceRelevance);
+
+  // Dynamically weight only dimensions that have actual JD signal so absent categories don't skew rawOverall.
+  const weightedComponents: Array<{ score: number; weight: number }> = [
+    { score: skillsMatch, weight: 0.35 },
+    { score: experienceRelevance, weight: 0.3 },
+  ];
+  if (domainScore !== null) {
+    weightedComponents.push({ score: domainScore, weight: 0.15 });
+  }
+  if (seniorityScore !== null || seniorityRisk) {
+    weightedComponents.push({ score: seniorityFit, weight: 0.2 });
+  }
+  const totalWeight = weightedComponents.reduce((sum, entry) => sum + entry.weight, 0);
+  const rawOverall = totalWeight
+    ? Math.round(
+        weightedComponents.reduce((sum, entry) => sum + entry.score * entry.weight, 0) / totalWeight,
+      )
+    : allRequirementsScore;
+
   const missingCoreCount = requirementMap.filter(
     (item) => item.importance === "Core" && item.evidenceStrength === "No clear evidence",
   ).length;
@@ -407,7 +512,7 @@ export function computeScore(
     caps.push("capped below Moderate fit because multiple core requirements lack clear evidence");
   }
 
-  if (inferSeniorityRisk(normalizedBrief, requirementMap)) {
+  if (seniorityRisk) {
     overallScore = Math.min(overallScore, 59);
     caps.push("capped for seniority risk because the JD appears senior/lead but direct seniority evidence is limited");
   }

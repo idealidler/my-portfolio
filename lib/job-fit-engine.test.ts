@@ -120,4 +120,53 @@ describe("mapRequirementsToEvidence golden fixtures", () => {
     expect(scoreBreakdown.overallScore).toBeLessThanOrEqual(59);
     expect(scoreBreakdown.scoreRationale).toContain("seniority risk");
   });
+
+  it("matches skills from skillGroups and phrase-level aliases such as PostgreSQL and CI/CD pipelines", () => {
+    const normalizedBrief = brief({
+      roleSummary: "Analytics Engineer using PostgreSQL, DuckDB, and CI/CD workflows",
+      coreRequirements: [
+        requirement("PostgreSQL databases", "Core", "Tool"),
+        requirement("CI/CD deployment workflows", "Core", "Tool"),
+        requirement("Streamlit apps", "Secondary", "Tool"),
+      ],
+    });
+
+    const requirementMap = mapRequirementsToEvidence(normalizedBrief, allEvidence);
+    const postgresItem = requirementMap.find((item) => item.requirement === "PostgreSQL databases");
+    const cicdItem = requirementMap.find((item) => item.requirement === "CI/CD deployment workflows");
+    const streamlitItem = requirementMap.find((item) => item.requirement === "Streamlit apps");
+
+    expect(postgresItem?.evidenceStrength).not.toBe("No clear evidence");
+    expect(cicdItem?.evidenceStrength).toBe("Direct evidence");
+    expect(streamlitItem?.evidenceStrength).not.toBe("No clear evidence");
+  });
+
+  it("does not trigger false seniority caps for working with senior stakeholders", () => {
+    const normalizedBrief = brief({
+      roleSummary: "Analytics Engineer partnering with senior stakeholders and building semantic models",
+      coreRequirements: [
+        requirement("Power BI", "Core", "Tool"),
+        requirement("SQL", "Core", "Tool"),
+        requirement("Partner with senior stakeholders", "Core", "Stakeholder"),
+      ],
+    });
+
+    const requirementMap = mapRequirementsToEvidence(normalizedBrief, allEvidence);
+    const scoreBreakdown = computeScore(normalizedBrief, requirementMap);
+
+    expect(scoreBreakdown.overallScore).toBeGreaterThanOrEqual(85);
+    expect(verdictFromScore(scoreBreakdown)).toBe("Strong fit");
+  });
+
+  it("ignores generic JD filler words when evaluating unmentioned platforms", () => {
+    const normalizedBrief = brief({
+      roleSummary: "Enterprise Solutions Engineer",
+      coreRequirements: [
+        requirement("Strong experience supporting Salesforce Apex CRM systems", "Core", "Tool"),
+      ],
+    });
+
+    const requirementMap = mapRequirementsToEvidence(normalizedBrief, allEvidence);
+    expect(requirementMap[0]?.evidenceStrength).toBe("No clear evidence");
+  });
 });

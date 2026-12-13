@@ -13,10 +13,14 @@ describe("buildChatSystemPrompt", () => {
     expect(prompt).toContain("[projects](/#projects)");
     expect(prompt).toContain("make the project name a Markdown link");
     expect(prompt).toContain("Analytics Engineer at Holman");
-    expect(prompt).toContain("Data Science Intern at LabWare");
+    expect(prompt).toContain("Data Science Intern at CompassRed");
     expect(prompt).toContain("Drexel University");
     expect(prompt).toContain("H-1B Wage Map");
-    expect(prompt).toContain("GitDecode");
+    expect(prompt).toContain("OrderIQ Chatbot");
+    expect(prompt).toContain("/resume.pdf");
+    expect(prompt).toContain("H-1B visa");
+    expect(prompt).toContain("3.95/4.00");
+    expect(prompt).toContain("78% accuracy");
     expect(prompt).not.toContain("Retrieved portfolio evidence");
   });
 });

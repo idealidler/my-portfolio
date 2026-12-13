@@ -1,425 +1,181 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, Calendar, Download, Linkedin, Mail } from "lucide-react";
 import {
-  ArrowRight,
-  Calendar,
-  Download,
-  ExternalLink,
-  Github,
-  Mail,
-  MapPin,
-  MoveRight,
-} from "lucide-react";
-import {
-  audiencePaths,
   contactLinks,
   education,
   experience,
   featuredProjects,
-  recruiterSignals,
   selectedAnalysisProjects,
-  skillGroups,
 } from "@/data/portfolio";
+import {
+  ArchivedProjectsDisclosure,
+  ProjectCardWithModal,
+  RoleDetailsDisclosure,
+} from "@/components/site/portfolio-drawers";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { cn } from "@/lib/utils";
 
-function ProjectAccent({ slug }: { slug: string }) {
-  const accents: Record<string, string> = {
-    "h1b-wage-map": "from-sky-200 via-cyan-200 to-teal-200",
-    "gitdecode-backend": "from-slate-300 via-sky-200 to-cyan-100",
-    "net-worth-tracker": "from-emerald-200 via-teal-100 to-cyan-100",
-    contextly: "from-amber-100 via-orange-100 to-rose-100",
-    "starbucks-drink-recommendation": "from-rose-500 via-orange-400 to-yellow-300",
-    "ecommerce-customer-purchase-analysis": "from-violet-500 via-fuchsia-500 to-pink-300",
-  };
-
-  return (
-    <div className={cn("h-full w-full bg-gradient-to-br", accents[slug] ?? "from-sky-500 to-slate-950")} />
-  );
-}
-
 export function HomePage() {
-  const tickerSignals = [...recruiterSignals, ...recruiterSignals];
-
   return (
-    <div className="px-4 pb-12 sm:px-6 lg:px-8">
-      <section className="mx-auto max-w-7xl pt-4">
-        <div className="surface-strong ticker-mask rounded-full px-4 py-3 sm:px-5">
-          <div className="ticker-track gap-3">
-            {tickerSignals.map((signal, index) => (
-              <div
-                key={`${signal}-${index}`}
-                className="flex shrink-0 items-center gap-3 rounded-full border border-sky-100 bg-white/85 px-4 py-2 text-sm font-medium text-slate-700"
-              >
-                <span className="h-2 w-2 rounded-full bg-sky-500" />
-                <span>{signal}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl pb-6 pt-4 sm:pb-8 sm:pt-5 lg:pb-10 lg:pt-6">
-        <div className="surface relative overflow-hidden rounded-[2rem] px-6 py-8 sm:px-8 sm:py-10 lg:px-12 lg:py-12">
-          <div className="hero-orb hero-orb-one -left-10 -top-10" />
-          <div className="hero-orb hero-orb-three right-1/3 top-12" />
-          <div className="bg-shimmer absolute inset-x-0 top-0 h-px animate-shimmer" />
-          <h1 className="max-w-4xl text-balance text-4xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
-            I build data products that turn unclear business questions into better decisions.
+    <div className="divide-y divide-border">
+      {/* 1. Hero */}
+      <section className="py-8 sm:py-10">
+        <div className="max-w-3xl">
+          <p className="text-sm font-semibold text-accent">Akshay Jain — Analytics Engineer</p>
+          <h1 className="mt-2 text-balance text-3xl font-bold tracking-tight text-ink sm:text-[2.65rem] sm:leading-[1.12]">
+            Data products and BI systems built for clear business decisions.
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
-            Business-facing analytics, BI systems, and automation with practical product judgment.
+          <p className="mt-3 max-w-[60ch] text-base leading-7 text-ink-secondary sm:text-lg">
+            Analytics Engineer building enterprise Power BI platforms, dbt models, and practical AI
+            decision tools.
           </p>
 
-          <div className="mt-8">
-            <Link href="#projects" className={cn(buttonVariants({ variant: "primary", size: "lg" }))}>
-              Explore featured work
-              <ArrowRight className="ml-2 h-4 w-4" />
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Link href="#experience" className={cn(buttonVariants({ variant: "primary", size: "lg" }))}>
+              View experience
+              <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
             </Link>
-          </div>
-        </div>
-      </section>
-
-      <section id="proof" className="mx-auto max-w-7xl scroll-mt-28 pb-10 pt-6 sm:pb-12 sm:pt-8">
-        <SectionHeading
-          eyebrow="Why this format works"
-          title="Recruiter clarity, hiring-manager depth, and AI-assisted exploration in one place"
-          description="The portfolio is organized around one story: business problems clarified, data systems built, and decisions made easier."
-        />
-        <div className="mt-8 grid gap-5 lg:grid-cols-3">
-          {audiencePaths.map((path) => (
-            <Link
-              key={path.title}
-              href={path.href}
-              className="surface group rounded-[2rem] p-6 transition duration-200 hover:-translate-y-1"
+            <Link href="#projects" className={cn(buttonVariants({ variant: "secondary", size: "lg" }))}>
+              View projects
+            </Link>
+            <a
+              href={contactLinks.resume}
+              className={cn(buttonVariants({ variant: "ghost", size: "lg" }))}
             >
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-700">
-                {path.eyebrow}
-              </p>
-              <h3 className="mt-4 text-2xl font-semibold text-slate-950">{path.title}</h3>
-              <p className="mt-3 text-sm leading-6 text-slate-600">{path.description}</p>
-              <div className="mt-8 flex items-center text-sm font-medium text-slate-950">
-                {path.cta}
-                <MoveRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1" />
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section id="experience" className="mx-auto max-w-7xl scroll-mt-28 py-10 sm:py-12">
-        <SectionHeading
-          eyebrow="Career history"
-          title="Enterprise analytics delivery with independent product building alongside it"
-          description="The strongest signal is Holman: clarifying stakeholder needs, shaping modern BI systems, and driving adoption at enterprise scale."
-        />
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
-          <div className="space-y-6">
-            {experience.map((item) => (
-              <article key={`${item.company}-${item.role}`} className="surface rounded-[2rem] p-6 sm:p-7">
-                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold uppercase tracking-[0.16em] text-sky-700">
-                      {item.company}
-                    </p>
-                    <h3 className="mt-2 text-2xl font-semibold text-slate-950">{item.role}</h3>
-                    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
-                      <span>{item.location}</span>
-                      <span className="text-slate-300">•</span>
-                      <span>{item.period}</span>
-                    </p>
-                  </div>
-                  <Badge className="w-full justify-start rounded-[1.25rem] px-4 py-2 text-left leading-5 whitespace-normal md:max-w-sm md:shrink-0">
-                    {item.summary}
-                  </Badge>
-                </div>
-                <ul className="mt-6 space-y-3 text-sm leading-6 text-slate-600">
-                  {item.impact.map((point) => (
-                    <li key={point} className="flex gap-3">
-                      <span className="mt-2 h-2 w-2 rounded-full bg-sky-600" />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {item.tools.map((tool) => (
-                    <Badge key={tool}>{tool}</Badge>
-                  ))}
-                </div>
-              </article>
-            ))}
-          </div>
-
-          <div className="space-y-6">
-            <div className="surface rounded-[2rem] p-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Snapshot</p>
-              <ul className="mt-5 space-y-4 text-sm leading-6 text-slate-600">
-                <li>Authorized to work in the U.S. on an H-1B visa.</li>
-                <li>Open to relocation and conversations around analytics engineering, data engineering, BI, and data product roles.</li>
-                <li>Strongest in roles that need business-facing problem solving and strong technical follow-through.</li>
-              </ul>
-            </div>
-
-            <div className="surface rounded-[2rem] p-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">What stands out</p>
-              <div className="mt-5 space-y-4">
-                {[
-                  "Owns both backend data shaping and frontend reporting experiences.",
-                  "Works comfortably with stakeholders, executives, and operational teams.",
-                  "Looks beyond the initial ask to suggest simpler, clearer, or more useful approaches.",
-                ].map((item) => (
-                  <div key={item} className="rounded-[1.5rem] border border-slate-200/70 bg-white/80 p-4">
-                    <p className="text-sm leading-6 text-slate-700">{item}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="surface rounded-[2rem] p-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Education</p>
-              <div className="mt-5 space-y-4">
-                {education.map((item) => (
-                  <div key={item.school} className="rounded-[1.5rem] border border-slate-200/70 bg-white/80 p-4">
-                    <p className="font-medium text-slate-950">{item.degree}</p>
-                    <p className="mt-1 text-sm text-slate-600">{item.school}</p>
-                    <p className="mt-2 text-xs uppercase tracking-[0.14em] text-slate-500">
-                      {item.location} • {item.period}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
+              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Resume PDF
+            </a>
           </div>
         </div>
       </section>
 
-      <section id="projects" className="mx-auto max-w-7xl scroll-mt-28 py-10 sm:py-12">
+      {/* 2. Experience */}
+      <section id="experience" className="scroll-mt-20 py-8 sm:py-10">
         <SectionHeading
-          eyebrow="Featured work"
-          title="Recent GitHub projects that show applied problem solving"
-          description="These public builds demonstrate geospatial decision support, production backend thinking, product UX, and developer workflow design."
+          title="Experience"
+          description="Enterprise analytics delivery and data engineering."
         />
-        <div className="mt-10 grid gap-6 lg:grid-cols-2">
-          {featuredProjects.map((project) => (
+
+        <div className="mt-5 space-y-3">
+          {experience.map((item) => (
             <article
-              key={project.slug}
-              className="surface group relative overflow-hidden rounded-[2rem] p-6 transition duration-300 hover:-translate-y-1"
+              key={`${item.company}-${item.role}`}
+              className="rounded-lg border border-border bg-surface p-5"
             >
-              <div className="absolute inset-x-6 top-0 h-px bg-white/60" />
-              <div className="absolute inset-x-6 top-6 h-44 overflow-hidden rounded-[1.75rem] opacity-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.32)] sm:h-48">
-                <ProjectAccent slug={project.slug} />
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.34),transparent_42%)]" />
-                <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.18),rgba(255,255,255,0.02)_38%,rgba(148,163,184,0.08)_100%)]" />
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                <div>
+                  <h3 className="text-lg font-semibold text-ink">{item.role}</h3>
+                  <p className="text-sm font-medium text-accent">
+                    {item.company}, {item.location}
+                  </p>
+                </div>
+                <p className="font-mono text-xs text-ink-muted tabular-nums">{item.period}</p>
               </div>
 
-              <div className="relative">
-                <div className="relative min-h-44 rounded-[1.75rem] px-5 py-5 sm:min-h-48 sm:px-6 sm:py-6">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="pt-1">
-                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-700">
-                        {project.client}
-                      </p>
-                      <h3 className="mt-5 max-w-md text-3xl font-semibold tracking-tight text-slate-950 sm:text-[2.2rem]">
-                        {project.title}
-                      </h3>
-                    </div>
-                    <div className="rounded-full border border-white/70 bg-white/52 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-slate-700 shadow-[0_10px_30px_rgba(255,255,255,0.12)] backdrop-blur-md">
-                      {project.year}
-                    </div>
-                  </div>
-                  <div className="mt-10 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-white/70 bg-white/48 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700 shadow-[0_6px_20px_rgba(255,255,255,0.12)] backdrop-blur-sm">
-                      {project.industry}
-                    </span>
-                    <span className="rounded-full border border-white/70 bg-white/48 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700 shadow-[0_6px_20px_rgba(255,255,255,0.12)] backdrop-blur-sm">
-                      {project.status}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-8 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-start">
-                  <p className="text-base leading-7 text-slate-700">{project.summary}</p>
-                  <div className="flex flex-wrap gap-2 sm:max-w-[240px] sm:justify-end">
-                    <Badge>{project.role}</Badge>
-                  </div>
-                </div>
-
-                <div className="mt-6 grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-                  <div className="rounded-[1.5rem] border border-white/70 bg-white/80 p-5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                      Why this matters
-                    </p>
-                    <p className="mt-3 text-sm leading-6 text-slate-600">{project.whyItMatters}</p>
-                  </div>
-                  <div className="rounded-[1.5rem] border border-slate-200/70 bg-slate-50/90 p-5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                      Design brief
-                    </p>
-                    <p className="mt-3 text-sm leading-6 text-slate-600">{project.problem}</p>
-                  </div>
-                </div>
-
-              <ul className="mt-5 space-y-3 text-sm leading-6 text-slate-600">
-                {project.highlights.map((highlight) => (
-                  <li key={highlight} className="flex gap-3">
-                    <span className="mt-2 h-2 w-2 rounded-full bg-sky-600" />
-                    <span>{highlight}</span>
-                  </li>
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-ink-secondary">
+                {item.compactImpact.map((point) => (
+                  <li key={point}>{point}</li>
                 ))}
               </ul>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {project.stack.map((tool) => (
-                  <Badge key={tool}>{tool}</Badge>
-                ))}
-              </div>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <a
-                  href={project.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={cn(buttonVariants({ variant: "secondary" }), "justify-center")}
-                >
-                  <Github className="mr-2 h-4 w-4" />
-                  GitHub
-                </a>
-                {project.demo ? (
-                  <a
-                    href={project.demo}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={cn(buttonVariants({ variant: "primary" }), "justify-center")}
-                  >
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    {project.slug === "gitdecode-backend"
-                      ? "Chrome extension"
-                      : project.slug === "contextly"
-                        ? "VS Code Marketplace"
-                        : "Live demo"}
-                  </a>
-                ) : null}
-              </div>
-              </div>
+
+              <RoleDetailsDisclosure item={item} />
             </article>
           ))}
         </div>
 
-        <div className="mt-12">
-          <SectionHeading
-            eyebrow="Selected analysis work"
-            title="Earlier projects that still show strong analytical depth"
-            description="These remain useful evidence of NLP, customer analytics, and translating raw datasets into business signals."
-          />
-          <div className="mt-8 grid gap-6 lg:grid-cols-2">
-            {selectedAnalysisProjects.map((project) => (
-              <article key={project.slug} className="surface overflow-hidden rounded-[2rem]">
-                <div className="grid gap-6 p-6 sm:grid-cols-[140px_1fr] sm:items-start">
-                  <div className="relative h-32 overflow-hidden rounded-[1.5rem]">
-                    {project.image ? (
-                      <Image
-                        src={project.image}
-                        alt={project.title}
-                        fill
-                        className="object-cover"
-                        sizes="140px"
-                      />
-                    ) : (
-                      <ProjectAccent slug={project.slug} />
-                    )}
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-xl font-semibold text-slate-950">{project.title}</h3>
-                      <Badge>{project.year}</Badge>
-                    </div>
-                    <p className="mt-3 text-sm leading-6 text-slate-600">{project.summary}</p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {project.stack.map((tool) => (
-                        <Badge key={tool}>{tool}</Badge>
-                      ))}
-                    </div>
-                    <a
-                      href={project.github}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={cn(buttonVariants({ variant: "ghost" }), "mt-5 rounded-full border border-slate-200 bg-white/70")}
-                    >
-                      <Github className="mr-2 h-4 w-4" />
-                      View repository
-                    </a>
-                  </div>
+        <div className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-semibold text-ink">Education</h3>
+            <Badge>H-1B work authorized (U.S.)</Badge>
+          </div>
+
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {education.map((item) => (
+              <div
+                key={item.school}
+                className="flex flex-col justify-between gap-2 rounded-lg border border-border bg-surface p-4"
+              >
+                <div>
+                  <p className="text-base font-semibold text-ink">{item.degree}</p>
+                  <p className="mt-0.5 text-sm font-medium text-accent">{item.school}</p>
                 </div>
-              </article>
+                <p className="text-xs text-ink-muted">{item.location}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="skills" className="mx-auto max-w-7xl scroll-mt-28 py-10 sm:py-12">
+      {/* 3. Featured Projects */}
+      <section id="projects" className="scroll-mt-20 py-8 sm:py-10">
         <SectionHeading
-          eyebrow="Skills & toolbox"
-          title="Tools organized around decision support"
-          description="The toolset matters most because it helps turn unclear business questions into trusted, usable systems."
+          title="Featured projects"
+          description="Four recent builds across BI automation, geospatial analytics, and developer tooling."
         />
-        <div className="mt-10 grid gap-6 lg:grid-cols-4">
-          {skillGroups.map((group) => (
-            <div key={group.label} className="surface rounded-[2rem] p-6 transition duration-200 hover:-translate-y-1">
-              <p className="text-lg font-semibold text-slate-950">{group.label}</p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {group.items.map((item) => (
-                  <Badge key={item}>{item}</Badge>
-                ))}
-              </div>
-            </div>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {featuredProjects.map((project) => (
+            <ProjectCardWithModal key={project.slug} project={project} />
           ))}
         </div>
+
+        <ArchivedProjectsDisclosure projects={selectedAnalysisProjects} />
       </section>
 
-      <section id="contact" className="mx-auto max-w-7xl scroll-mt-28 py-10 sm:py-12">
-        <div className="surface relative overflow-hidden rounded-[2.25rem] p-8 sm:p-10 lg:p-12">
-          <div className="absolute inset-0 bg-hero-mesh opacity-70" />
-          <div className="relative grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
+      {/* 4. Contact & Links */}
+      <section id="contact" className="scroll-mt-20 py-8 sm:py-10">
+        <div className="rounded-lg border border-border bg-surface p-6">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-sky-700">
-                Get in touch
+              <h2 className="text-2xl font-semibold tracking-tight text-ink">Contact</h2>
+              <p className="mt-1.5 max-w-[52ch] text-sm leading-6 text-ink-secondary">
+                Open to analytics engineering, BI, and data product roles. Reach out directly or try
+                the interactive tools.
               </p>
-              <h2 className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                Open to teams that need data work close to real business decisions.
-              </h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">
-                If you&apos;re hiring for analytics, BI, or product-minded data work, I&apos;d love to connect.
-              </p>
+              <div className="mt-3 flex flex-wrap gap-4 text-sm font-medium text-accent">
+                <Link href="/recruiter-fit" className="underline underline-offset-4 hover:text-accent-hover">
+                  Open Recruiter Job-Fit Tool
+                </Link>
+                <Link href="/akshaygpt" className="underline underline-offset-4 hover:text-accent-hover">
+                  Ask AkshayGPT
+                </Link>
+              </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <a href={contactLinks.email} className="rounded-[1.5rem] border border-white/70 bg-white/85 p-5">
-                <Mail className="h-5 w-5 text-sky-700" />
-                <p className="mt-4 text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  Email
-                </p>
-                <p className="mt-2 text-sm text-slate-700">akshayjain128@gmail.com</p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <a
+                href={contactLinks.email}
+                className={cn(buttonVariants({ variant: "secondary", size: "md" }), "justify-start")}
+              >
+                <Mail className="mr-2 h-4 w-4 text-accent" aria-hidden="true" />
+                <span>akshayjain128@gmail.com</span>
               </a>
-              <a href={contactLinks.calendly} target="_blank" rel="noreferrer" className="rounded-[1.5rem] border border-white/70 bg-white/85 p-5">
-                <Calendar className="h-5 w-5 text-sky-700" />
-                <p className="mt-4 text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  Calendly
-                </p>
-                <p className="mt-2 text-sm text-slate-700">Book a 30-minute intro</p>
+              <a
+                href={contactLinks.calendly}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(buttonVariants({ variant: "secondary", size: "md" }), "justify-start")}
+              >
+                <Calendar className="mr-2 h-4 w-4 text-accent" aria-hidden="true" />
+                <span>Book 30-min call</span>
               </a>
-              <a href={contactLinks.linkedin} target="_blank" rel="noreferrer" className="rounded-[1.5rem] border border-white/70 bg-white/85 p-5">
-                <MapPin className="h-5 w-5 text-sky-700" />
-                <p className="mt-4 text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  LinkedIn
-                </p>
-                <p className="mt-2 text-sm text-slate-700">linkedin.com/in/akshayjain128</p>
+              <a
+                href={contactLinks.linkedin}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(buttonVariants({ variant: "secondary", size: "md" }), "justify-start")}
+              >
+                <Linkedin className="mr-2 h-4 w-4 text-accent" aria-hidden="true" />
+                <span>LinkedIn profile</span>
               </a>
-              <a href={contactLinks.resume} className="rounded-[1.5rem] border border-white/70 bg-white/85 p-5">
-                <Download className="h-5 w-5 text-sky-700" />
-                <p className="mt-4 text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  Resume
-                </p>
-                <p className="mt-2 text-sm text-slate-700">Download PDF</p>
+              <a
+                href={contactLinks.resume}
+                className={cn(buttonVariants({ variant: "primary", size: "md" }), "justify-start")}
+              >
+                <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+                <span>Download Resume PDF</span>
               </a>
             </div>
           </div>

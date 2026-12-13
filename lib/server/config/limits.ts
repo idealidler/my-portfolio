@@ -12,5 +12,9 @@ export const requestLimits = {
   jobFit: {
     maxJobDescriptionCharacters: 20000,
     maxRawBodyCharacters: 22000,
+    maxCachedResponses: 40,
+    cacheTtlMs: 30 * 60 * 1000,
+    maxRequestsPerMinute: 10,
+    maxRequestsPerDay: 80,
   },
 } as const;

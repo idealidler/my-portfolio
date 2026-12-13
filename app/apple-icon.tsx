@@ -13,14 +13,15 @@ export default function AppleIcon() {
       <div
         style={{
           alignItems: "center",
-          background: "linear-gradient(135deg, #0f172a, #818cf8)",
+          background: "#0F4C81",
           borderRadius: 36,
-          color: "white",
+          color: "#FFFFFF",
           display: "flex",
           fontSize: 72,
           fontWeight: 700,
           height: "100%",
           justifyContent: "center",
+          letterSpacing: "-0.03em",
           width: "100%",
         }}
       >

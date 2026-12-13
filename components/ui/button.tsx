@@ -1,23 +1,21 @@
 import { cva } from "class-variance-authority";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-full text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:border-border disabled:bg-surface-subtle disabled:text-ink-muted",
   {
     variants: {
       variant: {
-        primary:
-          "bg-slate-950 text-white shadow-card hover:-translate-y-0.5 hover:bg-slate-900",
+        primary: "border border-accent bg-accent text-white hover:border-accent-hover hover:bg-accent-hover",
         secondary:
-          "border border-slate-300 bg-white/80 text-slate-900 hover:border-slate-400 hover:bg-white",
+          "border border-border-strong bg-surface text-ink hover:border-ink hover:bg-surface-subtle",
         ghost:
-          "text-slate-700 hover:bg-white/70 hover:text-slate-950",
-        accent:
-          "bg-sky-600 text-white shadow-card hover:-translate-y-0.5 hover:bg-sky-700",
+          "border border-transparent bg-transparent text-ink-secondary hover:bg-surface-subtle hover:text-ink",
+        accent: "border border-accent bg-accent text-white hover:border-accent-hover hover:bg-accent-hover",
       },
       size: {
-        sm: "h-10 px-4",
-        md: "h-11 px-5",
-        lg: "h-12 px-6 text-[15px]",
+        sm: "min-h-[38px] px-3.5 text-sm",
+        md: "min-h-[42px] px-4 text-sm",
+        lg: "min-h-[44px] px-5 text-sm font-semibold",
       },
     },
     defaultVariants: {

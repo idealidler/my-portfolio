@@ -6,13 +6,9 @@ type PageShellProps = {
 
 export function PageShell({ children }: PageShellProps) {
   return (
-    <div className="relative overflow-hidden">
-      <div className="hero-orb hero-orb-one left-[-4rem] top-24 animate-float" />
-      <div className="hero-orb hero-orb-two right-[-6rem] top-40 animate-float" />
-      <div className="hero-orb hero-orb-three bottom-0 left-1/3 animate-float" />
-      <div className="pointer-events-none absolute inset-0 grid-pattern opacity-40" />
+    <div className="flex min-h-screen flex-col text-ink">
       <SiteHeader />
-      <main>{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 lg:px-8">{children}</main>
     </div>
   );
 }

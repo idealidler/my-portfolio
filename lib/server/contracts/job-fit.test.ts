@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseJobFitRequestBody } from "@/lib/server/contracts/job-fit";
 
 describe("parseJobFitRequestBody", () => {
-  it("accepts a valid request and normalizes whitespace", () => {
-    expect(parseJobFitRequestBody(JSON.stringify({ jobDescription: "  SQL   and\nPower BI  " }))).toEqual({
-      jobDescription: "SQL and Power BI",
+  it("accepts a valid request and normalizes whitespace while preserving line breaks", () => {
+    expect(parseJobFitRequestBody(JSON.stringify({ jobDescription: "  SQL   and\n\nPower   BI  " }))).toEqual({
+      jobDescription: "SQL and\nPower BI",
     });
   });
 
