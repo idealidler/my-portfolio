@@ -27,3 +27,5 @@ tsconfig.tsbuildinfo
 *.sln
 *.sw?
 .vercel
+.agents/
+skills-lock.json
