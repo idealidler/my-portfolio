@@ -1,14 +1,12 @@
 import Link from "next/link";
-import { ArrowRight, Calendar, Download, Linkedin, Mail } from "lucide-react";
+import { Calendar, Download, Linkedin, Mail } from "lucide-react";
 import {
   contactLinks,
   education,
   experience,
   featuredProjects,
-  selectedAnalysisProjects,
 } from "@/data/portfolio";
 import {
-  ArchivedProjectsDisclosure,
   ProjectCardWithModal,
   RoleDetailsDisclosure,
 } from "@/components/site/portfolio-drawers";
@@ -20,42 +18,22 @@ import { cn } from "@/lib/utils";
 export function HomePage() {
   return (
     <div className="divide-y divide-border">
-      {/* 1. Hero */}
-      <section className="py-8 sm:py-10">
-        <div className="max-w-3xl">
-          <p className="text-sm font-semibold text-accent">Akshay Jain — Analytics Engineer</p>
-          <h1 className="mt-2 text-balance text-3xl font-bold tracking-tight text-ink sm:text-[2.65rem] sm:leading-[1.12]">
-            Data products and BI systems built for clear business decisions.
-          </h1>
-          <p className="mt-3 max-w-[60ch] text-base leading-7 text-ink-secondary sm:text-lg">
-            Analytics Engineer building enterprise Power BI platforms, dbt models, and practical AI
-            decision tools.
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link href="#experience" className={cn(buttonVariants({ variant: "primary", size: "lg" }))}>
-              View experience
-              <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link href="#projects" className={cn(buttonVariants({ variant: "secondary", size: "lg" }))}>
-              View projects
-            </Link>
-            <a
-              href={contactLinks.resume}
-              className={cn(buttonVariants({ variant: "ghost", size: "lg" }))}
-            >
-              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Resume PDF
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Experience */}
-      <section id="experience" className="scroll-mt-20 py-8 sm:py-10">
+      {/* 1. Experience */}
+      <section id="experience" className="scroll-mt-20 py-6 sm:py-8">
         <SectionHeading
+          as="h1"
           title="Experience"
           description="Enterprise analytics delivery and data engineering."
+          action={
+            <a
+              href={contactLinks.resume}
+              download="Akshay_Jain_Resume.pdf"
+              className={cn(buttonVariants({ variant: "primary", size: "md" }))}
+            >
+              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              <span>Download Resume</span>
+            </a>
+          }
         />
 
         <div className="mt-5 space-y-3">
@@ -120,8 +98,6 @@ export function HomePage() {
             <ProjectCardWithModal key={project.slug} project={project} />
           ))}
         </div>
-
-        <ArchivedProjectsDisclosure projects={selectedAnalysisProjects} />
       </section>
 
       {/* 4. Contact & Links */}

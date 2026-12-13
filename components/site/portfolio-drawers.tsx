@@ -216,36 +216,6 @@ export function ProjectCardWithModal({ project }: { project: ProjectItem }) {
   );
 }
 
-export function ArchivedProjectsDisclosure({ projects }: { projects: ProjectItem[] }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-
-  return (
-    <div className="mt-4">
-      <button
-        type="button"
-        onClick={() => setIsExpanded((value) => !value)}
-        aria-expanded={isExpanded}
-        className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-border bg-surface px-3.5 py-2 text-sm font-medium text-ink-secondary hover:border-border-strong hover:text-ink"
-      >
-        <span>Earlier analysis projects ({projects.length})</span>
-        {isExpanded ? (
-          <ChevronUp className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="h-4 w-4" aria-hidden="true" />
-        )}
-      </button>
-
-      {isExpanded ? (
-        <div className="mt-3 grid gap-4 md:grid-cols-2">
-          {projects.map((project) => (
-            <ProjectCardWithModal key={project.slug} project={project} />
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function RoleDetailsDisclosure({ item }: { item: ExperienceItem }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
